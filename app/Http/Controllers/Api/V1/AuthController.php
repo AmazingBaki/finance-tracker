@@ -1,0 +1,252 @@
+<?php
+
+namespace App\Http\Controllers\Api\V1;
+
+use App\Http\Controllers\Controller;
+use App\Http\Requests\LoginRequest;
+use App\Http\Requests\RegisterRequest;
+use App\Mail\PasswordResetMail;
+use App\Models\Currency;
+use App\Models\RefreshToken;
+use App\Models\User;
+use App\Services\JwtService;
+use Carbon\Carbon;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
+
+class AuthController extends Controller
+{
+    public function __construct(private readonly JwtService $jwt) {}
+
+    public function register(RegisterRequest $request): JsonResponse
+    {
+        $data = $request->validated();
+
+        [$user, $tokens] = DB::transaction(function () use ($data) {
+            $currency = Currency::query()->where('code', strtoupper($data['base_currency'] ?? 'KGS'))->firstOrFail();
+            $user = User::create([
+                'name' => $data['name'],
+                'email' => strtolower($data['email']),
+                'password' => $data['password'],
+                'base_currency_id' => $currency->id,
+                'timezone' => $data['timezone'] ?? 'Asia/Bishkek',
+            ]);
+
+            return [$user, $this->jwt->createTokenPair($user, $data['device_id'] ?? null, $data['device_name'] ?? null)];
+        });
+
+        return response()->json(['data' => ['user' => $user->load('baseCurrency'), ...$tokens]], 201);
+    }
+
+    public function login(LoginRequest $request): JsonResponse
+    {
+        $data = $request->validated();
+        $user = User::query()->where('email', strtolower($data['email']))->first();
+
+        if (! $user || ! Hash::check($data['password'], $user->password)) {
+            throw ValidationException::withMessages(['email' => 'Invalid email or password.']);
+        }
+
+        return response()->json(['data' => [
+            'user' => $user->load('baseCurrency'),
+            ...$this->jwt->createTokenPair($user, $data['device_id'] ?? null, $data['device_name'] ?? null),
+        ]]);
+    }
+
+    public function refresh(Request $request): JsonResponse
+    {
+        $validated = $request->validate(['refresh_token' => ['required', 'string']]);
+        $hash = hash('sha256', $validated['refresh_token']);
+
+        $tokens = DB::transaction(function () use ($hash) {
+            $stored = RefreshToken::query()->where('token_hash', $hash)->lockForUpdate()->first();
+
+            if (! $stored || $stored->revoked_at || $stored->expires_at->isPast()) {
+                abort(401, 'Invalid or expired refresh token.');
+            }
+
+            $stored->update(['revoked_at' => now(), 'last_used_at' => now()]);
+
+            return $this->jwt->createTokenPair($stored->user, $stored->device_id, $stored->device_name);
+        });
+
+        return response()->json(['data' => $tokens]);
+    }
+
+    public function me(Request $request): JsonResponse
+    {
+        return response()->json(['data' => $request->user()->load('baseCurrency')]);
+    }
+
+    public function logout(Request $request): JsonResponse
+    {
+        $validated = $request->validate(['refresh_token' => ['required', 'string']]);
+
+        RefreshToken::query()
+            ->where('user_id', $request->user()->id)
+            ->where('token_hash', hash('sha256', $validated['refresh_token']))
+            ->whereNull('revoked_at')
+            ->update(['revoked_at' => now()]);
+
+        return response()->json(['message' => 'Logged out.']);
+    }
+
+    public function sessions(Request $request): JsonResponse
+    {
+        $currentDeviceId = $request->header('X-Device-Id');
+
+        $tokens = RefreshToken::query()
+            ->where('user_id', $request->user()->id)
+            ->whereNull('revoked_at')
+            ->where('expires_at', '>', now())
+            ->latest('created_at')
+            ->get()
+            ->map(function ($token) use ($currentDeviceId) {
+                return [
+                    'id' => $token->id,
+                    'device_name' => $token->device_name ?: 'Неизвестное устройство',
+                    'device_id' => $token->device_id,
+                    'is_current' => $currentDeviceId && $token->device_id === $currentDeviceId,
+                    'created_at' => $token->created_at?->toIso8601String(),
+                    'last_used_at' => ($token->last_used_at ?: $token->created_at)?->toIso8601String(),
+                ];
+            });
+
+        return response()->json([
+            'status' => 'success',
+            'data' => $tokens,
+        ]);
+    }
+
+    public function revokeSession(Request $request, string $id): JsonResponse
+    {
+        $token = RefreshToken::query()
+            ->where('user_id', $request->user()->id)
+            ->where('id', $id)
+            ->firstOrFail();
+
+        $token->update(['revoked_at' => now()]);
+
+        return response()->json([
+            'status' => 'success',
+            'message' => 'Сессия успешно завершена.',
+        ]);
+    }
+
+    public function logoutAll(Request $request): JsonResponse
+    {
+        RefreshToken::query()
+            ->where('user_id', $request->user()->id)
+            ->whereNull('revoked_at')
+            ->update(['revoked_at' => now()]);
+
+        return response()->json([
+            'status' => 'success',
+            'message' => 'Вы успешно вышли со всех устройств.',
+        ]);
+    }
+
+    public function changePassword(Request $request): JsonResponse
+    {
+        $data = $request->validate([
+            'current_password' => ['required', 'string'],
+            'new_password' => ['required', 'string', 'min:8', 'confirmed'],
+        ]);
+
+        $user = $request->user();
+
+        if (! Hash::check($data['current_password'], $user->password)) {
+            throw ValidationException::withMessages([
+                'current_password' => 'Текущий пароль указан неверно.',
+            ]);
+        }
+
+        $user->update([
+            'password' => $data['new_password'],
+        ]);
+
+        RefreshToken::query()
+            ->where('user_id', $user->id)
+            ->whereNull('revoked_at')
+            ->update(['revoked_at' => now()]);
+
+        return response()->json([
+            'status' => 'success',
+            'message' => 'Пароль успешно изменён. Все остальные сессии завершены.',
+        ]);
+    }
+
+    public function forgotPassword(Request $request): JsonResponse
+    {
+        $data = $request->validate(['email' => ['required', 'email']]);
+        $user = User::query()->where('email', strtolower($data['email']))->first();
+
+        if ($user) {
+            $token = Str::random(64);
+            DB::table('password_reset_tokens')->updateOrInsert(
+                ['email' => $user->email],
+                ['token' => Hash::make($token), 'created_at' => now()]
+            );
+
+            Mail::to($user->email)->queue(
+                (new PasswordResetMail($token, $user->email))->afterCommit()
+            );
+
+            $response = [
+                'status' => 'success',
+                'message' => 'Инструкции по сбросу пароля отправлены.',
+            ];
+            if (app()->environment(['local', 'testing'])) {
+                $response['dev_token'] = $token;
+            }
+
+            return response()->json($response);
+        }
+
+        return response()->json([
+            'status' => 'success',
+            'message' => 'Если аккаунт существует, инструкции по сбросу пароля отправлены.',
+        ]);
+    }
+
+    public function resetPassword(Request $request): JsonResponse
+    {
+        $data = $request->validate([
+            'email' => ['required', 'email'],
+            'token' => ['required', 'string'],
+            'password' => ['required', 'string', 'min:8', 'confirmed'],
+        ]);
+
+        $record = DB::table('password_reset_tokens')
+            ->where('email', strtolower($data['email']))
+            ->first();
+
+        if (! $record || ! Hash::check($data['token'], $record->token)) {
+            throw ValidationException::withMessages([
+                'token' => 'Недействительный или просроченный токен сброса пароля.',
+            ]);
+        }
+
+        if (Carbon::parse($record->created_at)->addMinutes(60)->isPast()) {
+            throw ValidationException::withMessages([
+                'token' => 'Срок действия ссылки сброса пароля истёк.',
+            ]);
+        }
+
+        $user = User::query()->where('email', strtolower($data['email']))->firstOrFail();
+        $user->update(['password' => $data['password']]);
+
+        DB::table('password_reset_tokens')->where('email', $user->email)->delete();
+        RefreshToken::query()->where('user_id', $user->id)->update(['revoked_at' => now()]);
+
+        return response()->json([
+            'status' => 'success',
+            'message' => 'Пароль успешно обновлён.',
+        ]);
+    }
+}

@@ -1,0 +1,698 @@
+import 'package:phosphor_icons/phosphor_icons.dart';
+import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
+import 'package:intl/intl.dart';
+import 'package:provider/provider.dart';
+
+import '../../models/account.dart';
+import '../../models/finance_transaction.dart';
+import 'finance_controller.dart';
+
+class AccountDetailScreen extends StatefulWidget {
+  const AccountDetailScreen({super.key, required this.accountId});
+
+  final String accountId;
+
+  @override
+  State<AccountDetailScreen> createState() => _AccountDetailScreenState();
+}
+
+class _AccountDetailScreenState extends State<AccountDetailScreen> {
+  bool _loading = false;
+  Account? _account;
+  List<FinanceTransaction> _transactions = [];
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+
+    try {
+      final controller = context.read<FinanceController>();
+      final account = await controller.getAccount(widget.accountId);
+      final transactions = await controller.getAccountTransactions(
+        widget.accountId,
+      );
+      if (mounted) {
+        setState(() {
+          _account = account;
+          _transactions = transactions;
+        });
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() => _error = e.toString());
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _loading = false);
+      }
+    }
+  }
+
+  Future<void> _toggleArchive() async {
+    if (_account == null) return;
+    try {
+      await context.read<FinanceController>().toggleArchiveAccount(_account!);
+      await _load();
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              _account!.isArchived
+                  ? 'Счёт разархивирован'
+                  : 'Счёт перемещён в архив',
+            ),
+          ),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(e.toString())));
+      }
+    }
+  }
+
+  Future<void> _confirmDelete() async {
+    if (_account == null) return;
+
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Удаление счёта'),
+        content: Text(
+          'Вы действительно хотите удалить счёт «${_account!.name}»?\n\n'
+          'Удаление возможно только если по счёту нет транзакций.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: const Text('Отмена'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(ctx).pop(true),
+            style: FilledButton.styleFrom(
+              backgroundColor: const Color(0xFFFF3B30),
+            ),
+            child: const Text('Удалить'),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed != true || !mounted) return;
+
+    try {
+      await context.read<FinanceController>().deleteAccount(_account!.id);
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(const SnackBar(content: Text('Счёт успешно удалён')));
+        context.pop();
+      }
+    } catch (e) {
+      if (!mounted) return;
+      showDialog<void>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: const Text('Нельзя удалить счёт'),
+          content: Text(e.toString().replaceAll('Exception: ', '')),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(ctx).pop(),
+              child: const Text('Понятно'),
+            ),
+            if (!_account!.isArchived)
+              FilledButton(
+                onPressed: () {
+                  Navigator.of(ctx).pop();
+                  _toggleArchive();
+                },
+                child: const Text('В архив'),
+              ),
+          ],
+        ),
+      );
+    }
+  }
+
+  String _money(double value, String symbol) {
+    final format = NumberFormat.currency(
+      locale: 'ru_RU',
+      symbol: symbol,
+      decimalDigits: 2,
+    );
+    return format.format(value);
+  }
+
+  IconData _accountIcon(String type) {
+    switch (type) {
+      case 'bank_card':
+        return PhosphorIconsRegular.creditCard;
+      case 'bank_account':
+        return PhosphorIconsRegular.bank;
+      case 'deposit':
+        return PhosphorIconsRegular.piggyBank;
+      case 'credit_card':
+        return PhosphorIconsRegular.creditCard;
+      case 'electronic_wallet':
+        return PhosphorIconsRegular.wallet;
+      case 'investment':
+        return PhosphorIconsRegular.trendUp;
+      default:
+        return PhosphorIconsRegular.coins;
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+
+    if (_loading && _account == null) {
+      return Scaffold(
+        appBar: AppBar(title: const Text('Счёт')),
+        body: const Center(
+          child: CircularProgressIndicator(color: Color(0xFF1C1C1E)),
+        ),
+      );
+    }
+
+    if (_error != null && _account == null) {
+      return Scaffold(
+        appBar: AppBar(title: const Text('Счёт')),
+        body: Center(
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(_error!, textAlign: TextAlign.center),
+                const SizedBox(height: 16),
+                FilledButton(onPressed: _load, child: const Text('Повторить')),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
+
+    final account = _account!;
+
+    return Scaffold(
+      backgroundColor: theme.scaffoldBackgroundColor,
+      appBar: AppBar(
+        title: Text(account.name),
+        actions: [
+          Container(
+            margin: const EdgeInsets.only(right: 8),
+            decoration: BoxDecoration(
+              color: theme.cardColor,
+              shape: BoxShape.circle,
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: 0.05),
+                  blurRadius: 8,
+                  offset: const Offset(0, 2),
+                ),
+              ],
+            ),
+            child: IconButton(
+              tooltip: 'Импорт выписки',
+              icon: const Icon(PhosphorIconsRegular.fileArrowUp, size: 22),
+              onPressed: () async {
+                await context.push('/imports', extra: account.id);
+                _load();
+              },
+            ),
+          ),
+          Container(
+            margin: const EdgeInsets.only(right: 8),
+            decoration: BoxDecoration(
+              color: theme.cardColor,
+              shape: BoxShape.circle,
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: 0.05),
+                  blurRadius: 8,
+                  offset: const Offset(0, 2),
+                ),
+              ],
+            ),
+            child: IconButton(
+              tooltip: 'Редактировать',
+              icon: const Icon(PhosphorIconsRegular.pencilSimple, size: 22),
+              onPressed: () async {
+                await context.push('/accounts/edit', extra: account);
+                _load();
+              },
+            ),
+          ),
+          PopupMenuButton<String>(
+            onSelected: (value) {
+              if (value == 'archive') {
+                _toggleArchive();
+              } else if (value == 'delete') {
+                _confirmDelete();
+              }
+            },
+            itemBuilder: (ctx) => [
+              PopupMenuItem(
+                value: 'archive',
+                child: Row(
+                  children: [
+                    Icon(
+                      account.isArchived
+                          ? PhosphorIconsRegular.trayArrowUp
+                          : PhosphorIconsRegular.archive,
+                      size: 20,
+                    ),
+                    const SizedBox(width: 10),
+                    Text(
+                      account.isArchived ? 'Разархивировать' : 'Архивировать',
+                    ),
+                  ],
+                ),
+              ),
+              PopupMenuItem(
+                value: 'delete',
+                child: const Row(
+                  children: [
+                    Icon(
+                      PhosphorIconsRegular.trash,
+                      color: Color(0xFFFF3B30),
+                      size: 20,
+                    ),
+                    SizedBox(width: 10),
+                    Text('Удалить', style: TextStyle(color: Color(0xFFFF3B30))),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+      body: RefreshIndicator(
+        onRefresh: _load,
+        color: const Color(0xFF1C1C1E),
+        child: ListView(
+          physics: const AlwaysScrollableScrollPhysics(
+            parent: BouncingScrollPhysics(),
+          ),
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 80),
+          children: [
+            // Account Summary Card
+            Container(
+              padding: const EdgeInsets.all(24),
+              decoration: BoxDecoration(
+                color: theme.cardColor,
+                borderRadius: BorderRadius.circular(28),
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.black.withValues(alpha: 0.04),
+                    blurRadius: 20,
+                    offset: const Offset(0, 8),
+                  ),
+                ],
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.all(12),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFF00A389).withValues(alpha: 0.1),
+                          borderRadius: BorderRadius.circular(16),
+                        ),
+                        child: Icon(
+                          _accountIcon(account.type),
+                          color: const Color(0xFF00A389),
+                          size: 24,
+                        ),
+                      ),
+                      const SizedBox(width: 16),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              account.name,
+                              style: const TextStyle(
+                                fontSize: 20,
+                                fontWeight: FontWeight.w700,
+                                letterSpacing: -0.5,
+                              ),
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              '${account.typeLabel} • ${account.currency.code}',
+                              style: const TextStyle(
+                                color: Color(0xFF8E8E93),
+                                fontSize: 14,
+                                fontWeight: FontWeight.w500,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      if (account.isArchived)
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 4,
+                          ),
+                          decoration: BoxDecoration(
+                            color: Colors.amber.withValues(alpha: 0.15),
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                          child: const Text(
+                            'В архиве',
+                            style: TextStyle(
+                              color: Colors.amber,
+                              fontSize: 12,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: 20),
+                  const Text(
+                    'Текущий баланс',
+                    style: TextStyle(
+                      color: Color(0xFF8E8E93),
+                      fontSize: 15,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    _money(account.currentBalance, account.currency.symbol),
+                    style: const TextStyle(
+                      fontSize: 34,
+                      fontWeight: FontWeight.w800,
+                      color: Color(0xFF1C1C1E),
+                      letterSpacing: -1,
+                    ),
+                  ),
+                  const Padding(
+                    padding: EdgeInsets.symmetric(vertical: 18),
+                    child: Divider(height: 1, color: Color(0xFFE5E5EA)),
+                  ),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      const Text(
+                        'Начальный остаток',
+                        style: TextStyle(
+                          color: Color(0xFF8E8E93),
+                          fontSize: 14,
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+                      Text(
+                        _money(account.initialBalance, account.currency.symbol),
+                        style: const TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w700,
+                          color: Color(0xFF1C1C1E),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 20),
+
+            // Quick actions
+            Row(
+              children: [
+                Expanded(
+                  child: _ActionButton(
+                    icon: PhosphorIconsRegular.arrowUp,
+                    color: const Color(0xFFFF3B30),
+                    label: 'Расход',
+                    onTap: () async {
+                      await context.push('/transactions/new/expense');
+                      _load();
+                    },
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: _ActionButton(
+                    icon: PhosphorIconsRegular.arrowDown,
+                    color: const Color(0xFF34C759),
+                    label: 'Доход',
+                    onTap: () async {
+                      await context.push('/transactions/new/income');
+                      _load();
+                    },
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: _ActionButton(
+                    icon: PhosphorIconsRegular.arrowsLeftRight,
+                    color: const Color(0xFF00A389),
+                    label: 'Перевод',
+                    onTap: () async {
+                      await context.push('/transfers/new');
+                      _load();
+                    },
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 24),
+
+            // History header
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                const Text(
+                  'История операций',
+                  style: TextStyle(
+                    fontSize: 20,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: -0.5,
+                  ),
+                ),
+                Text(
+                  'Всего: ${_transactions.length}',
+                  style: const TextStyle(
+                    color: Color(0xFF8E8E93),
+                    fontSize: 14,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 16),
+
+            if (_transactions.isEmpty)
+              Container(
+                padding: const EdgeInsets.all(32),
+                decoration: BoxDecoration(
+                  color: theme.cardColor,
+                  borderRadius: BorderRadius.circular(28),
+                  border: Border.all(color: const Color(0xFFE5E5EA)),
+                ),
+                child: Column(
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.all(20),
+                      decoration: const BoxDecoration(
+                        color: Color(0xFFF2F2F7),
+                        shape: BoxShape.circle,
+                      ),
+                      child: const Icon(
+                        PhosphorIconsRegular.receipt,
+                        size: 48,
+                        color: Color(0xFF8E8E93),
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    const Text(
+                      'Нет операций',
+                      style: TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    const Text(
+                      'По этому счёту пока не зафиксировано транзакций.',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(color: Color(0xFF8E8E93), fontSize: 14),
+                    ),
+                  ],
+                ),
+              )
+            else
+              ..._transactions.map(
+                (tx) => Padding(
+                  padding: const EdgeInsets.only(bottom: 12),
+                  child: _TransactionTile(
+                    transaction: tx,
+                    onTap: () async {
+                      if (!tx.isTransfer) {
+                        await context.push('/transactions/edit', extra: tx);
+                        _load();
+                      }
+                    },
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _ActionButton extends StatelessWidget {
+  final IconData icon;
+  final Color color;
+  final String label;
+  final VoidCallback onTap;
+
+  const _ActionButton({
+    required this.icon,
+    required this.color,
+    required this.label,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      decoration: BoxDecoration(
+        color: Theme.of(context).cardColor,
+        borderRadius: BorderRadius.circular(16),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.03),
+            blurRadius: 10,
+            offset: const Offset(0, 4),
+          ),
+        ],
+      ),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(16),
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 14),
+          child: Column(
+            children: [
+              Icon(icon, color: color, size: 20),
+              const SizedBox(height: 4),
+              Text(
+                label,
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w700,
+                  color: Theme.of(context).brightness == Brightness.dark
+                      ? Colors.white
+                      : Colors.black87,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _TransactionTile extends StatelessWidget {
+  const _TransactionTile({required this.transaction, required this.onTap});
+
+  final FinanceTransaction transaction;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final isIncome =
+        transaction.type == 'income' || transaction.type == 'transfer_in';
+    final isTransfer = transaction.isTransfer;
+    final color = isTransfer
+        ? const Color(0xFF00A389)
+        : (isIncome ? const Color(0xFF34C759) : const Color(0xFFFF3B30));
+
+    final icon = isTransfer
+        ? PhosphorIconsRegular.arrowsLeftRight
+        : (isIncome
+              ? PhosphorIconsRegular.arrowDown
+              : PhosphorIconsRegular.arrowUp);
+
+    final amountPrefix = isTransfer ? '' : (isIncome ? '+' : '-');
+    final formattedAmount =
+        '$amountPrefix${NumberFormat.currency(locale: 'ru_RU', symbol: transaction.account.currency.symbol, decimalDigits: 2).format(transaction.amount)}';
+
+    return Container(
+      decoration: BoxDecoration(
+        color: theme.cardColor,
+        borderRadius: BorderRadius.circular(20),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.02),
+            blurRadius: 10,
+            offset: const Offset(0, 3),
+          ),
+        ],
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Material(
+        color: Colors.transparent,
+        child: ListTile(
+          onTap: onTap,
+          contentPadding: const EdgeInsets.symmetric(
+            horizontal: 16,
+            vertical: 6,
+          ),
+          leading: Container(
+            padding: const EdgeInsets.all(10),
+            decoration: BoxDecoration(
+              color: color.withValues(alpha: 0.1),
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Icon(icon, color: color, size: 20),
+          ),
+          title: Text(
+            transaction.displayTitle,
+            style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+          subtitle: Text(
+            '${DateFormat('dd.MM.yyyy HH:mm').format(transaction.transactionDate)}'
+            '${transaction.description != null ? ' • ${transaction.description}' : ''}',
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(color: Color(0xFF8E8E93), fontSize: 13),
+          ),
+          trailing: Text(
+            formattedAmount,
+            style: TextStyle(
+              fontWeight: FontWeight.w800,
+              fontSize: 16,
+              color: color,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}

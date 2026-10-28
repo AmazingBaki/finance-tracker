@@ -1,0 +1,90 @@
+import 'package:dio/dio.dart';
+
+import '../../core/api/api_client.dart';
+import '../../core/api/api_exception.dart';
+import '../../core/storage/token_storage.dart';
+import '../../models/user.dart';
+
+class AuthRepository {
+  AuthRepository(this._apiClient, this._tokenStorage);
+
+  final ApiClient _apiClient;
+  final TokenStorage _tokenStorage;
+
+  Future<bool> hasSession() async =>
+      await _tokenStorage.readRefreshToken() != null;
+
+  Future<User> register({
+    required String name,
+    required String email,
+    required String password,
+  }) async {
+    try {
+      final response = await _apiClient.dio.post<Map<String, dynamic>>(
+        '/auth/register',
+        data: {
+          'name': name,
+          'email': email,
+          'password': password,
+          'password_confirmation': password,
+          'base_currency': 'KGS',
+          'timezone': 'Asia/Bishkek',
+          'device_name': 'Flutter app',
+        },
+      );
+      return await _saveSession(response.data!);
+    } on DioException catch (error) {
+      throw ApiException.fromDio(error);
+    }
+  }
+
+  Future<User> login({required String email, required String password}) async {
+    try {
+      final response = await _apiClient.dio.post<Map<String, dynamic>>(
+        '/auth/login',
+        data: {
+          'email': email,
+          'password': password,
+          'device_name': 'Flutter app',
+        },
+      );
+      return await _saveSession(response.data!);
+    } on DioException catch (error) {
+      throw ApiException.fromDio(error);
+    }
+  }
+
+  Future<User> me() async {
+    try {
+      final response = await _apiClient.dio.get<Map<String, dynamic>>(
+        '/auth/me',
+      );
+      return User.fromJson(response.data!['data'] as Map<String, dynamic>);
+    } on DioException catch (error) {
+      throw ApiException.fromDio(error);
+    }
+  }
+
+  Future<void> logout() async {
+    final refreshToken = await _tokenStorage.readRefreshToken();
+    try {
+      if (refreshToken != null) {
+        await _apiClient.dio.post<void>(
+          '/auth/logout',
+          data: {'refresh_token': refreshToken},
+        );
+      }
+    } finally {
+      await _tokenStorage.clear();
+    }
+  }
+
+  Future<User> _saveSession(Map<String, dynamic> response) async {
+    final data = response['data'] as Map<String, dynamic>;
+    await _tokenStorage.saveTokens(
+      accessToken: data['access_token'] as String,
+      refreshToken: data['refresh_token'] as String,
+    );
+    return User.fromJson(data['user'] as Map<String, dynamic>);
+  }
+}
