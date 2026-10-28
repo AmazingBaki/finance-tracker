@@ -86,7 +86,8 @@ class _HomeScreenState extends State<HomeScreen> {
         .toList();
     final totalNetWorth = activeAccounts.fold<double>(
       0,
-      (sum, a) => sum + a.currentBalance,
+      (sum, account) =>
+          account.includeInTotal ? sum + account.currentBalanceInBase : sum,
     );
 
     final monthExpense = reports.expenseCategories?.grandTotal ?? 0.0;
@@ -708,7 +709,8 @@ class _QuickActionButton extends StatelessWidget {
       child: InkWell(
         borderRadius: BorderRadius.circular(18),
         onTap: onTap,
-        onLongPress: onTap, // Срабатывает и при удержании, чтобы не путать пользователя
+        onLongPress:
+            onTap, // Срабатывает и при удержании, чтобы не путать пользователя
         child: ConstrainedBox(
           constraints: const BoxConstraints(
             minHeight: AppLayout.minimumTouchTarget + 34,
