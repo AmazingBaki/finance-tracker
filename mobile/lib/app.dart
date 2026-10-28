@@ -9,7 +9,6 @@ import 'features/auth/login_screen.dart';
 import 'features/auth/register_screen.dart';
 import 'features/auth/reset_password_screen.dart';
 import 'features/auth/welcome_screen.dart';
-import 'features/auth/welcome_screen.dart';
 import 'features/finance/account_detail_screen.dart';
 import 'features/finance/account_form_screen.dart';
 import 'features/finance/expense_calendar_screen.dart';
@@ -149,6 +148,7 @@ class _FinanceTrackerAppState extends State<FinanceTrackerApp> {
     },
     routes: [
       GoRoute(path: '/onboarding', builder: (_, _) => const OnboardingScreen()),
+      GoRoute(path: '/welcome', builder: (_, _) => const WelcomeScreen()),
       GoRoute(path: '/login', builder: (_, _) => const LoginScreen()),
       GoRoute(path: '/register', builder: (_, _) => const RegisterScreen()),
       GoRoute(path: '/forgot-password', builder: (_, _) => const ForgotPasswordScreen()),

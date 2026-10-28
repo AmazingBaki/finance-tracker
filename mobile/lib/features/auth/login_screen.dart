@@ -33,6 +33,21 @@ class _LoginScreenState extends State<LoginScreen> {
     );
   }
 
+  Future<void> _signInWithGoogle() async {
+    final success = await context.read<AuthController>().signInWithGoogle();
+    if (!success && mounted) {
+      final error = context.read<AuthController>().errorMessage;
+      if (error != null && error.isNotEmpty) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(error),
+            backgroundColor: const Color(0xFFFF3B30),
+          ),
+        );
+      }
+    }
+  }
+
   Widget _buildInputField({
     required BuildContext context,
     required String label,
@@ -358,7 +373,7 @@ class _LoginScreenState extends State<LoginScreen> {
                             : const Color(0xFFE5E5EA),
                       ),
                     ),
-                    onPressed: () {}, // To be connected later
+                    onPressed: auth.isSubmitting ? null : _signInWithGoogle,
                     child: const Row(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [

@@ -54,6 +54,31 @@ class AuthRepository {
     }
   }
 
+  Future<User> loginWithGoogle({
+    required String idToken,
+    String? serverAuthCode,
+    String? email,
+    String? name,
+    String? googleId,
+  }) async {
+    try {
+      final response = await _apiClient.dio.post<Map<String, dynamic>>(
+        '/auth/google',
+        data: {
+          'id_token': idToken,
+          'server_auth_code': ?serverAuthCode,
+          'email': ?email,
+          'name': ?name,
+          'google_id': ?googleId,
+          'device_name': 'Flutter app',
+        },
+      );
+      return await _saveSession(response.data!);
+    } on DioException catch (error) {
+      throw ApiException.fromDio(error);
+    }
+  }
+
   Future<User> me() async {
     try {
       final response = await _apiClient.dio.get<Map<String, dynamic>>(
