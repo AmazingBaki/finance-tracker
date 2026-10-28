@@ -155,30 +155,34 @@ class _CustomDonutBudgetCardState extends State<CustomDonutBudgetCard> {
       children: [
         // Larger Donut Ring Chart Container
         Container(
-          height: 260,
-          margin: const EdgeInsets.symmetric(vertical: 8),
+          height: 320,
+          margin: const EdgeInsets.symmetric(vertical: 24),
           child: Stack(
             alignment: Alignment.center,
+            clipBehavior: Clip.none,
             children: [
               PieChart(
                 PieChartData(
                   pieTouchData: PieTouchData(
                     touchCallback: (event, pieTouchResponse) {
                       setState(() {
-                        if (!event.isInterestedForInteractions ||
-                            pieTouchResponse == null ||
+                        if (pieTouchResponse == null ||
                             pieTouchResponse.touchedSection == null) {
-                          _touchedIndex = -1;
+                          // Ignore events that don't hit a specific section
                           return;
                         }
-                        _touchedIndex = pieTouchResponse
-                            .touchedSection!
-                            .touchedSectionIndex;
+
+                        // We only want to process tap down events or hover events.
+                        // We do NOT want to reset on touch up or pointer leave,
+                        // so the selection stays visible until the user taps another section.
+                        if (event is FlTapDownEvent || event is FlLongPressStart || event is FlPanStartEvent) {
+                          _touchedIndex = pieTouchResponse.touchedSection!.touchedSectionIndex;
+                        }
                       });
                     },
                   ),
                   sectionsSpace: 4,
-                  centerSpaceRadius: 92,
+                  centerSpaceRadius: 110,
                   startDegreeOffset: -90,
                   sections: categories.isEmpty
                       ? [
@@ -186,7 +190,7 @@ class _CustomDonutBudgetCardState extends State<CustomDonutBudgetCard> {
                             color: emptyRingColor,
                             value: 100,
                             title: '',
-                            radius: 18,
+                            radius: 20,
                           ),
                         ]
                       : List.generate(categories.length, (i) {
@@ -197,65 +201,66 @@ class _CustomDonutBudgetCardState extends State<CustomDonutBudgetCard> {
                             color: color,
                             value: item.total,
                             title: '',
-                            radius: isTouched ? 24.0 : 18.0,
+                            radius: isTouched ? 30.0 : 20.0,
                           );
                         }),
+                ),
+              ),
+              Positioned(
+                top: -30,
+                child: Container(
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: activeColor.withValues(alpha: 0.12),
+                    shape: BoxShape.circle,
+                  ),
+                  child: Icon(
+                    activeIcon,
+                    color: activeColor,
+                    size: 28,
+                  ),
                 ),
               ),
               Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  // Category Icon Badge at the Top of the Donut Center
-                  Container(
-                    padding: const EdgeInsets.all(9),
-                    decoration: BoxDecoration(
-                      color: activeColor.withValues(alpha: 0.12),
-                      shape: BoxShape.circle,
-                    ),
-                    child: Icon(
-                      activeIcon,
-                      color: activeColor,
-                      size: 22,
-                    ),
-                  ),
-                  const SizedBox(height: 6),
                   Text(
                     _touchedIndex >= 0 && activeCategory != null
                         ? activeCategory.categoryName
                         : centerLabel,
                     style: TextStyle(
-                      fontSize: 13,
+                      fontSize: 16,
                       color: subtitleColor,
-                      fontWeight: FontWeight.w600,
+                      fontWeight: FontWeight.w700,
                     ),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                   ),
-                  const SizedBox(height: 4),
+                  const SizedBox(height: 6),
                   Text(
                     _touchedIndex >= 0 && activeCategory != null
                         ? '${formatter.format(activeCategory.total)} ${widget.currencySymbol}'
                         : '${formatter.format(grandTotal)} ${widget.currencySymbol}',
                     style: TextStyle(
-                      fontSize: 24,
+                      fontSize: 32,
                       fontWeight: FontWeight.w800,
                       color: textColor,
-                      letterSpacing: -0.8,
+                      letterSpacing: -1,
                     ),
                   ),
-                  const SizedBox(height: 6),
+                  const SizedBox(height: 12),
                   if (widget.onPeriodTap != null)
                     GestureDetector(
                       onTap: widget.onPeriodTap,
                       child: Container(
                         padding: const EdgeInsets.symmetric(
-                          horizontal: 10,
-                          vertical: 4,
+                          horizontal: 14,
+                          vertical: 6,
                         ),
                         decoration: BoxDecoration(
                           color: const Color(0xFF00A389)
                               .withValues(alpha: 0.15),
-                          borderRadius: BorderRadius.circular(12),
+                          borderRadius: BorderRadius.circular(16),
                         ),
                         child: Row(
                           mainAxisSize: MainAxisSize.min,
@@ -265,7 +270,7 @@ class _CustomDonutBudgetCardState extends State<CustomDonutBudgetCard> {
                                   ? '${DateFormat('d MMM', 'ru').format(reports.fromDate)}—${DateFormat('d MMM', 'ru').format(reports.toDate)}'
                                   : reports.preset.label,
                               style: const TextStyle(
-                                fontSize: 13,
+                                fontSize: 14,
                                 color: Color(0xFF00A389),
                                 fontWeight: FontWeight.w700,
                               ),
@@ -273,7 +278,7 @@ class _CustomDonutBudgetCardState extends State<CustomDonutBudgetCard> {
                             const SizedBox(width: 4),
                             const Icon(
                               PhosphorIconsRegular.caretDown,
-                              size: 16,
+                              size: 18,
                               color: Color(0xFF00A389),
                             ),
                           ],
@@ -286,7 +291,7 @@ class _CustomDonutBudgetCardState extends State<CustomDonutBudgetCard> {
                           ? '${DateFormat('d MMM', 'ru').format(reports.fromDate)} — ${DateFormat('d MMM', 'ru').format(reports.toDate)}'
                           : reports.preset.label,
                       style: const TextStyle(
-                        fontSize: 13,
+                        fontSize: 14,
                         color: Color(0xFF00A389),
                         fontWeight: FontWeight.w600,
                       ),

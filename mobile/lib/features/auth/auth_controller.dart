@@ -160,6 +160,44 @@ class AuthController extends ChangeNotifier {
     notifyListeners();
   }
 
+  Future<Map<String, dynamic>?> exportData() async {
+    isSubmitting = true;
+    errorMessage = null;
+    notifyListeners();
+
+    try {
+      return await _repository.exportData();
+    } catch (e) {
+      errorMessage = e.toString();
+      return null;
+    } finally {
+      isSubmitting = false;
+      notifyListeners();
+    }
+  }
+
+  Future<bool> deleteAccount({String? password, String? confirmation}) async {
+    isSubmitting = true;
+    errorMessage = null;
+    notifyListeners();
+
+    try {
+      await _repository.deleteAccount(
+        password: password,
+        confirmation: confirmation,
+      );
+      user = null;
+      status = AuthStatus.unauthenticated;
+      return true;
+    } catch (e) {
+      errorMessage = e.toString();
+      return false;
+    } finally {
+      isSubmitting = false;
+      notifyListeners();
+    }
+  }
+
   @override
   void dispose() {
     _unauthorizedSubscription.cancel();

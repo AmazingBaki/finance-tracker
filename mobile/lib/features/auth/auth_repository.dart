@@ -135,6 +135,33 @@ class AuthRepository {
     }
   }
 
+  Future<Map<String, dynamic>> exportData() async {
+    try {
+      final response = await _apiClient.dio.get<Map<String, dynamic>>(
+        '/auth/export-data',
+      );
+      return response.data!['data'] as Map<String, dynamic>;
+    } on DioException catch (error) {
+      throw ApiException.fromDio(error);
+    }
+  }
+
+  Future<void> deleteAccount({String? password, String? confirmation}) async {
+    try {
+      await _apiClient.dio.delete<Map<String, dynamic>>(
+        '/auth/delete-account',
+        data: {
+          'password': ?password,
+          'confirmation': ?confirmation,
+        },
+      );
+    } on DioException catch (error) {
+      throw ApiException.fromDio(error);
+    } finally {
+      await _tokenStorage.clear();
+    }
+  }
+
   Future<User> _saveSession(Map<String, dynamic> response) async {
     final data = response['data'] as Map<String, dynamic>;
     await _tokenStorage.saveTokens(
