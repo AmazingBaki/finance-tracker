@@ -50,6 +50,46 @@ class AuthController extends ChangeNotifier {
     );
   }
 
+  Future<bool> forgotPassword(String email) async {
+    isSubmitting = true;
+    errorMessage = null;
+    notifyListeners();
+    try {
+      await _repository.forgotPassword(email);
+      return true;
+    } catch (e) {
+      errorMessage = e.toString();
+      return false;
+    } finally {
+      isSubmitting = false;
+      notifyListeners();
+    }
+  }
+
+  Future<bool> resetPassword({
+    required String email,
+    required String code,
+    required String password,
+  }) async {
+    isSubmitting = true;
+    errorMessage = null;
+    notifyListeners();
+    try {
+      await _repository.resetPassword(
+        email: email,
+        code: code,
+        password: password,
+      );
+      return true;
+    } catch (e) {
+      errorMessage = e.toString();
+      return false;
+    } finally {
+      isSubmitting = false;
+      notifyListeners();
+    }
+  }
+
   Future<bool> _submit(Future<User> Function() action) async {
     isSubmitting = true;
     errorMessage = null;

@@ -4,8 +4,12 @@ import 'package:provider/provider.dart';
 import 'package:quick_actions/quick_actions.dart';
 
 import 'features/auth/auth_controller.dart';
+import 'features/auth/forgot_password_screen.dart';
 import 'features/auth/login_screen.dart';
 import 'features/auth/register_screen.dart';
+import 'features/auth/reset_password_screen.dart';
+import 'features/auth/welcome_screen.dart';
+import 'features/auth/welcome_screen.dart';
 import 'features/finance/account_detail_screen.dart';
 import 'features/finance/account_form_screen.dart';
 import 'features/finance/expense_calendar_screen.dart';
@@ -147,6 +151,11 @@ class _FinanceTrackerAppState extends State<FinanceTrackerApp> {
       GoRoute(path: '/onboarding', builder: (_, _) => const OnboardingScreen()),
       GoRoute(path: '/login', builder: (_, _) => const LoginScreen()),
       GoRoute(path: '/register', builder: (_, _) => const RegisterScreen()),
+      GoRoute(path: '/forgot-password', builder: (_, _) => const ForgotPasswordScreen()),
+      GoRoute(
+        path: '/reset-password',
+        builder: (_, state) => ResetPasswordScreen(email: state.extra as String? ?? ''),
+      ),
       StatefulShellRoute.indexedStack(
         builder: (context, state, navigationShell) {
           return MainShellScreen(navigationShell: navigationShell);
