@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
+import 'package:google_sign_in/google_sign_in.dart';
 
 import '../../core/api/api_client.dart';
 import '../../models/user.dart';
@@ -48,6 +49,50 @@ class AuthController extends ChangeNotifier {
     return _submit(
       () => _repository.register(name: name, email: email, password: password),
     );
+  }
+
+  Future<bool> signInWithGoogle({GoogleSignIn? customGoogleSignIn}) async {
+    isSubmitting = true;
+    errorMessage = null;
+    notifyListeners();
+
+    try {
+      final googleSignIn = customGoogleSignIn ??
+          GoogleSignIn(
+            scopes: ['email', 'profile'],
+          );
+
+      final account = await googleSignIn.signIn();
+      if (account == null) {
+        // User cancelled the selection dialog
+        isSubmitting = false;
+        notifyListeners();
+        return false;
+      }
+
+      final googleAuth = await account.authentication;
+      final idToken = googleAuth.idToken ?? googleAuth.accessToken;
+
+      if (idToken == null || idToken.isEmpty) {
+        throw Exception('Не удалось получить токен авторизации Google');
+      }
+
+      user = await _repository.loginWithGoogle(
+        idToken: idToken,
+        serverAuthCode: account.serverAuthCode,
+        email: account.email,
+        name: account.displayName,
+        googleId: account.id,
+      );
+      status = AuthStatus.authenticated;
+      return true;
+    } catch (error) {
+      errorMessage = error.toString();
+      return false;
+    } finally {
+      isSubmitting = false;
+      notifyListeners();
+    }
   }
 
   Future<bool> forgotPassword(String email) async {
