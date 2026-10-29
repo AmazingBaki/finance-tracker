@@ -63,6 +63,12 @@ class AuthController extends ChangeNotifier {
             serverClientId: '104473444092-5hqu4o63arq918hssc1nqnci2l6mrnqc.apps.googleusercontent.com',
           );
 
+      // Сбрасываем предыдущую локальную сессию Google, чтобы всегда корректно
+      // открывался выбор аккаунта и не возникало конфликта кэша токенов (ApiException: 10)
+      try {
+        await googleSignIn.signOut();
+      } catch (_) {}
+
       final account = await googleSignIn.signIn();
       if (account == null) {
         // User cancelled the selection dialog
@@ -155,6 +161,9 @@ class AuthController extends ChangeNotifier {
   }
 
   Future<void> logout() async {
+    try {
+      await GoogleSignIn().signOut();
+    } catch (_) {}
     await _repository.logout();
     user = null;
     status = AuthStatus.unauthenticated;
@@ -187,6 +196,9 @@ class AuthController extends ChangeNotifier {
         password: password,
         confirmation: confirmation,
       );
+      try {
+        await GoogleSignIn().signOut();
+      } catch (_) {}
       user = null;
       status = AuthStatus.unauthenticated;
       return true;
