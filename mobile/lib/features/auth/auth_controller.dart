@@ -60,6 +60,7 @@ class AuthController extends ChangeNotifier {
       final googleSignIn = customGoogleSignIn ??
           GoogleSignIn(
             scopes: ['email', 'profile'],
+            serverClientId: '104473444092-5hqu4o63arq918hssc1nqnci2l6mrnqc.apps.googleusercontent.com',
           );
 
       final account = await googleSignIn.signIn();
