@@ -32,6 +32,13 @@ class AccountResource extends JsonResource
             'currency' => $this->whenLoaded('currency'),
             'color' => $this->color,
             'icon' => $this->icon,
+            'bank_logo_id' => $this->bank_logo_id,
+            'bank_logo' => $this->bankLogo ? [
+                'id' => $this->bankLogo->id,
+                'name' => $this->bankLogo->name,
+                'logo_url' => $this->bankLogo->logo_url,
+                'color' => $this->bankLogo->color,
+            ] : null,
             'include_in_total' => $this->include_in_total,
             'is_archived' => $this->is_archived,
             'transactions_count' => (int) ($this->transactions_count ?? $this->transactions()->count()),

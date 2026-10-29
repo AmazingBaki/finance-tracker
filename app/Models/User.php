@@ -14,13 +14,13 @@ class User extends Authenticatable
 {
     use HasFactory, HasUuids, Notifiable;
 
-    protected $fillable = ['name', 'email', 'password', 'base_currency_id', 'timezone', 'google_id', 'email_verified_at'];
+    protected $fillable = ['name', 'email', 'is_admin', 'password', 'base_currency_id', 'timezone', 'google_id', 'email_verified_at'];
 
     protected $hidden = ['password', 'remember_token'];
 
     protected function casts(): array
     {
-        return ['email_verified_at' => 'datetime', 'password' => 'hashed'];
+        return ['email_verified_at' => 'datetime', 'password' => 'hashed', 'is_admin' => 'boolean'];
     }
 
     public function baseCurrency(): BelongsTo

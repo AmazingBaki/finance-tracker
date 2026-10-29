@@ -22,6 +22,7 @@ class StoreCategoryRequest extends FormRequest
             'parent_id' => ['nullable', 'uuid'],
             'icon' => ['nullable', 'string', 'max:64'],
             'color' => ['nullable', 'string', 'max:16'],
+            'bank_logo_id' => ['nullable', 'uuid', 'exists:bank_logos,id'],
             'is_archived' => ['sometimes', 'boolean'],
         ];
     }

@@ -324,12 +324,60 @@ class _AccountFormScreenState extends State<AccountFormScreen> {
           }
         }
 
+        final existingDuplicate = controller.accounts.any(
+          (a) => a.name.trim().toLowerCase() == _nameController.text.trim().toLowerCase(),
+        );
+
+        bool allowDuplicate = false;
+        if (existingDuplicate) {
+          final shouldProceed = await showDialog<bool>(
+            context: context,
+            builder: (ctx) => AlertDialog(
+              backgroundColor: const Color(0xFF1E293B),
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+              title: const Row(
+                children: [
+                  Icon(Icons.warning_amber_rounded, color: Colors.amber, size: 26),
+                  SizedBox(width: 8),
+                  Text('Дубликат счёта', style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold)),
+                ],
+              ),
+              content: Text(
+                'Счёт с названием «' + _nameController.text.trim() + '» уже существует.\nВы действительно хотите создать ещё один счёт с таким же названием?',
+                style: const TextStyle(color: Color(0xFF94A3B8), fontSize: 14),
+              ),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.of(ctx).pop(false),
+                  child: const Text('Отмена', style: TextStyle(color: Color(0xFF94A3B8))),
+                ),
+                ElevatedButton(
+                  onPressed: () => Navigator.of(ctx).pop(true),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: const Color(0xFF00A389),
+                    foregroundColor: Colors.white,
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                  ),
+                  child: const Text('Да, создать'),
+                ),
+              ],
+            ),
+          );
+
+          if (shouldProceed != true) {
+            if (mounted) setState(() => _saving = false);
+            return;
+          }
+          allowDuplicate = true;
+        }
+
         await controller.createAccount(
           name: _nameController.text.trim(),
           type: _type,
           currencyId: _currencyId!,
           initialBalance: cleanBalance,
           currency: selectedCurrency,
+          allowDuplicate: allowDuplicate,
         );
       }
 

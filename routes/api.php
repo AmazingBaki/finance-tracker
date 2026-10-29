@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Api\V1\AccountController;
 use App\Http\Controllers\Api\V1\AuthController;
+use App\Http\Controllers\Api\V1\BankLogoController;
 use App\Http\Controllers\Api\V1\BudgetController;
 use App\Http\Controllers\Api\V1\CategoryController;
 use App\Http\Controllers\Api\V1\CurrencyController;
@@ -21,6 +22,7 @@ use Illuminate\Support\Facades\Route;
 
 Route::prefix('v1')->group(function () {
     Route::get('currencies', [CurrencyController::class, 'index']);
+    Route::get('bank-logos', [BankLogoController::class, 'index']);
 
     Route::post('loans/calculate', [LoanController::class, 'calculate']);
 
@@ -44,8 +46,10 @@ Route::prefix('v1')->group(function () {
         Route::delete('auth/delete-account', [AuthController::class, 'deleteAccount']);
         Route::patch('accounts/{account}/archive', [AccountController::class, 'archive']);
         Route::patch('accounts/{account}/unarchive', [AccountController::class, 'unarchive']);
-        Route::apiResource('accounts', AccountController::class);
+        Route::apiResource('accounts', AccountController::class)->names('api.accounts');
         Route::apiResource('categories', CategoryController::class)->except('show');
+        Route::post('bank-logos', [BankLogoController::class, 'store'])->middleware('admin');
+        Route::delete('bank-logos/{id}', [BankLogoController::class, 'destroy'])->middleware('admin');
         Route::apiResource('transactions', TransactionController::class);
         Route::post('transactions/{transaction}/attachments', [TransactionAttachmentController::class, 'store']);
         Route::get('transaction-attachments/{attachment}/download', [TransactionAttachmentController::class, 'download'])

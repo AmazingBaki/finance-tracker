@@ -244,6 +244,7 @@ class FinanceController extends ChangeNotifier {
     required String currencyId,
     required String initialBalance,
     Currency? currency,
+    bool allowDuplicate = false,
   }) async {
     try {
       await _repository.createAccount(
@@ -251,6 +252,7 @@ class FinanceController extends ChangeNotifier {
         type: type,
         currencyId: currencyId,
         initialBalance: initialBalance,
+        allowDuplicate: allowDuplicate,
       );
       await loadDashboard();
     } catch (error) {

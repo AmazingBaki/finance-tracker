@@ -14,7 +14,7 @@ class Account extends Model
 
     protected $fillable = [
         'id', 'user_id', 'currency_id', 'name', 'type', 'initial_balance',
-        'current_balance', 'color', 'icon', 'include_in_total', 'is_archived',
+        'current_balance', 'color', 'icon', 'bank_logo_id', 'include_in_total', 'is_archived',
     ];
 
     protected function casts(): array
@@ -25,6 +25,11 @@ class Account extends Model
             'include_in_total' => 'boolean',
             'is_archived' => 'boolean',
         ];
+    }
+
+    public function bankLogo(): BelongsTo
+    {
+        return $this->belongsTo(BankLogo::class, 'bank_logo_id');
     }
 
     public function user(): BelongsTo

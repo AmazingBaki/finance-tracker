@@ -371,6 +371,7 @@ class FinanceRepository {
     required String type,
     required String currencyId,
     required String initialBalance,
+    bool allowDuplicate = false,
   }) async {
     try {
       await _apiClient.dio.post<void>(
@@ -380,6 +381,7 @@ class FinanceRepository {
           'type': type,
           'currency_id': currencyId,
           'initial_balance': initialBalance,
+          if (allowDuplicate) 'allow_duplicate': true,
         },
       );
     } on DioException catch (error) {

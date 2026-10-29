@@ -16,6 +16,13 @@ class CategoryResource extends JsonResource
             'name' => $this->name,
             'icon' => $this->icon,
             'color' => $this->color,
+            'bank_logo_id' => $this->bank_logo_id,
+            'bank_logo' => $this->bankLogo ? [
+                'id' => $this->bankLogo->id,
+                'name' => $this->bankLogo->name,
+                'logo_url' => $this->bankLogo->logo_url,
+                'color' => $this->bankLogo->color,
+            ] : null,
             'is_system' => $this->is_system,
             'is_archived' => $this->is_archived,
         ];
