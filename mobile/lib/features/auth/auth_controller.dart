@@ -26,6 +26,7 @@ class AuthController extends ChangeNotifier {
   User? user;
   bool isSubmitting = false;
   String? errorMessage;
+  GoogleSignIn? _initializedGoogleSignIn;
 
   Future<void> initialize() async {
     if (!await _repository.hasSession()) {
@@ -57,28 +58,25 @@ class AuthController extends ChangeNotifier {
     notifyListeners();
 
     try {
-      final googleSignIn = customGoogleSignIn ??
-          GoogleSignIn(
-            scopes: ['email', 'profile'],
-            serverClientId: '104473444092-5hqu4o63arq918hssc1nqnci2l6mrnqc.apps.googleusercontent.com',
-          );
+      final googleSignIn = customGoogleSignIn ?? GoogleSignIn.instance;
 
-      // Сбрасываем предыдущую локальную сессию Google, чтобы всегда корректно
-      // открывался выбор аккаунта и не возникало конфликта кэша токенов (ApiException: 10)
+      if (!identical(_initializedGoogleSignIn, googleSignIn)) {
+        await googleSignIn.initialize(
+          serverClientId: '104473444092-5hqu4o63arq918hssc1nqnci2l6mrnqc.apps.googleusercontent.com',
+        );
+        _initializedGoogleSignIn = googleSignIn;
+      }
+
       try {
         await googleSignIn.signOut();
       } catch (_) {}
 
-      final account = await googleSignIn.signIn();
-      if (account == null) {
-        // User cancelled the selection dialog
-        isSubmitting = false;
-        notifyListeners();
-        return false;
-      }
+      final account = await googleSignIn.authenticate(
+        scopeHint: const ['email', 'profile'],
+      );
 
-      final googleAuth = await account.authentication;
-      final idToken = googleAuth.idToken ?? googleAuth.accessToken;
+      final googleAuth = account.authentication;
+      final idToken = googleAuth.idToken;
 
       if (idToken == null || idToken.isEmpty) {
         throw Exception('Не удалось получить токен авторизации Google');
@@ -86,13 +84,19 @@ class AuthController extends ChangeNotifier {
 
       user = await _repository.loginWithGoogle(
         idToken: idToken,
-        serverAuthCode: account.serverAuthCode,
+        serverAuthCode: null,
         email: account.email,
         name: account.displayName,
         googleId: account.id,
       );
       status = AuthStatus.authenticated;
       return true;
+    } on GoogleSignInException catch (error) {
+      if (error.code == GoogleSignInExceptionCode.canceled) {
+        return false;
+      }
+      errorMessage = error.toString();
+      return false;
     } catch (error) {
       errorMessage = error.toString();
       return false;
@@ -162,7 +166,7 @@ class AuthController extends ChangeNotifier {
 
   Future<void> logout() async {
     try {
-      await GoogleSignIn().signOut();
+      await _initializedGoogleSignIn?.signOut();
     } catch (_) {}
     await _repository.logout();
     user = null;
@@ -197,7 +201,7 @@ class AuthController extends ChangeNotifier {
         confirmation: confirmation,
       );
       try {
-        await GoogleSignIn().signOut();
+        await _initializedGoogleSignIn?.signOut();
       } catch (_) {}
       user = null;
       status = AuthStatus.unauthenticated;
