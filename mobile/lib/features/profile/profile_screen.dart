@@ -1,3 +1,5 @@
+import 'dart:convert';
+import 'package:flutter/services.dart';
 import 'package:phosphor_icons/phosphor_icons.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
@@ -11,6 +13,254 @@ import '../security/widgets/change_password_sheet.dart';
 
 class ProfileScreen extends StatelessWidget {
   const ProfileScreen({super.key});
+
+  Widget _buildExportRow(String label, String value, Color textCol, Color subCol) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 2),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          Text(label, style: TextStyle(color: subCol, fontSize: 13, fontWeight: FontWeight.w500)),
+          Text(value, style: TextStyle(color: textCol, fontSize: 13, fontWeight: FontWeight.w700)),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _handleExportData(BuildContext context) async {
+    final auth = context.read<AuthController>();
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final cardBgColor = isDark ? const Color(0xFF1C1C1E) : Colors.white;
+    final textColor = isDark ? Colors.white : const Color(0xFF1C1C1E);
+    final subtitleColor = const Color(0xFF8E8E93);
+
+    showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) => const Center(child: CircularProgressIndicator()),
+    );
+
+    final data = await auth.exportData();
+    if (context.mounted) {
+      Navigator.of(context).pop();
+    }
+
+    if (data == null) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(auth.errorMessage ?? 'Не удалось выгрузить данные'),
+            backgroundColor: const Color(0xFFFF3B30),
+          ),
+        );
+      }
+      return;
+    }
+
+    if (!context.mounted) return;
+
+    final accountsCount = (data['accounts'] as List?)?.length ?? 0;
+    final transactionsCount = (data['transactions'] as List?)?.length ?? 0;
+    final budgetsCount = (data['budgets'] as List?)?.length ?? 0;
+    final goalsCount = (data['goals'] as List?)?.length ?? 0;
+    final debtsCount = (data['debts'] as List?)?.length ?? 0;
+    final jsonString = const JsonEncoder.withIndent('  ').convert(data);
+
+    showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: cardBgColor,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+        title: Row(
+          children: [
+            const Icon(PhosphorIconsRegular.fileCode, color: Color(0xFF00A389)),
+            const SizedBox(width: 8),
+            Text(
+              'Архив готов',
+              style: TextStyle(color: textColor, fontWeight: FontWeight.w700),
+            ),
+          ],
+        ),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'Все ваши финансовые данные успешно собраны в формате JSON:',
+              style: TextStyle(color: subtitleColor, fontSize: 14),
+            ),
+            const SizedBox(height: 12),
+            _buildExportRow('Счетов:', '$accountsCount', textColor, subtitleColor),
+            _buildExportRow('Транзакций:', '$transactionsCount', textColor, subtitleColor),
+            _buildExportRow('Бюджетов:', '$budgetsCount', textColor, subtitleColor),
+            _buildExportRow('Целей:', '$goalsCount', textColor, subtitleColor),
+            _buildExportRow('Долгов:', '$debtsCount', textColor, subtitleColor),
+            const SizedBox(height: 12),
+            Text(
+              'Размер архива: ${(jsonString.length / 1024).toStringAsFixed(1)} КБ',
+              style: TextStyle(color: subtitleColor, fontSize: 12),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => ctx.pop(),
+            child: Text('Закрыть', style: TextStyle(color: textColor)),
+          ),
+          FilledButton.icon(
+            style: FilledButton.styleFrom(
+              backgroundColor: const Color(0xFF00A389),
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+            ),
+            icon: const Icon(PhosphorIconsRegular.copy, size: 16),
+            label: const Text('Скопировать JSON'),
+            onPressed: () {
+              Clipboard.setData(ClipboardData(text: jsonString));
+              ctx.pop();
+              ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(
+                  content: Text('Данные скопированы в буфер обмена'),
+                  backgroundColor: Color(0xFF00A389),
+                ),
+              );
+            },
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _handleDeleteAccount(BuildContext context) async {
+    final auth = context.read<AuthController>();
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final cardBgColor = isDark ? const Color(0xFF1C1C1E) : Colors.white;
+    final textColor = isDark ? Colors.white : const Color(0xFF1C1C1E);
+    final subtitleColor = const Color(0xFF8E8E93);
+
+    final passwordCtrl = TextEditingController();
+    final confirmCtrl = TextEditingController();
+
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setState) {
+          return AlertDialog(
+            backgroundColor: cardBgColor,
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+            title: const Row(
+              children: [
+                Icon(PhosphorIconsRegular.warningOctagon, color: Color(0xFFFF3B30), size: 28),
+                SizedBox(width: 8),
+                Text(
+                  'Удаление аккаунта',
+                  style: TextStyle(
+                    color: Color(0xFFFF3B30),
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ],
+            ),
+            content: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Это действие необратимо. Все ваши счета, транзакции, бюджеты, кредиты и прикреплённые чеки будут безвозвратно удалены с сервера.',
+                    style: TextStyle(color: textColor, fontSize: 14, fontWeight: FontWeight.w500),
+                  ),
+                  const SizedBox(height: 16),
+                  Text(
+                    'Для подтверждения введите пароль или слово УДАЛИТЬ:',
+                    style: TextStyle(color: subtitleColor, fontSize: 13),
+                  ),
+                  const SizedBox(height: 8),
+                  TextField(
+                    controller: passwordCtrl,
+                    obscureText: true,
+                    style: TextStyle(color: textColor),
+                    decoration: InputDecoration(
+                      hintText: 'Пароль (если есть)',
+                      hintStyle: TextStyle(color: subtitleColor.withValues(alpha: 0.6)),
+                      filled: true,
+                      fillColor: isDark ? const Color(0xFF2C2C2E) : const Color(0xFFF2F2F7),
+                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
+                      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  TextField(
+                    controller: confirmCtrl,
+                    style: TextStyle(color: textColor),
+                    decoration: InputDecoration(
+                      hintText: 'или слово УДАЛИТЬ',
+                      hintStyle: TextStyle(color: subtitleColor.withValues(alpha: 0.6)),
+                      filled: true,
+                      fillColor: isDark ? const Color(0xFF2C2C2E) : const Color(0xFFF2F2F7),
+                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
+                      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => ctx.pop(false),
+                child: Text('Отмена', style: TextStyle(color: textColor, fontWeight: FontWeight.w600)),
+              ),
+              FilledButton(
+                style: FilledButton.styleFrom(
+                  backgroundColor: const Color(0xFFFF3B30),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                ),
+                onPressed: () => ctx.pop(true),
+                child: const Text('Удалить навсегда', style: TextStyle(fontWeight: FontWeight.w700)),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+
+    if (confirmed == true && context.mounted) {
+      final pwd = passwordCtrl.text.trim();
+      final conf = confirmCtrl.text.trim();
+
+      showDialog<void>(
+        context: context,
+        barrierDismissible: false,
+        builder: (_) => const Center(child: CircularProgressIndicator()),
+      );
+
+      final success = await auth.deleteAccount(
+        password: pwd.isNotEmpty ? pwd : null,
+        confirmation: conf.isNotEmpty ? conf : null,
+      );
+
+      if (context.mounted) {
+        Navigator.of(context).pop();
+      }
+
+      if (success && context.mounted) {
+        context.read<FinanceController>().clear();
+        context.go('/welcome');
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Аккаунт и все данные успешно удалены.'),
+            backgroundColor: Color(0xFF00A389),
+          ),
+        );
+      } else if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(auth.errorMessage ?? 'Не удалось удалить аккаунт'),
+            backgroundColor: const Color(0xFFFF3B30),
+          ),
+        );
+      }
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -377,6 +627,37 @@ class ProfileScreen extends StatelessWidget {
                 textColor: textColor,
                 subtitleColor: subtitleColor,
                 onTap: () => context.push('/notifications/settings'),
+              ),
+            ],
+          ),
+          const SizedBox(height: 32),
+
+          // Data & Privacy Section
+          _SectionTitle(
+            title: 'ДАННЫЕ И КОНФИДЕНЦИАЛЬНОСТЬ',
+            color: subtitleColor,
+          ),
+          const SizedBox(height: 8),
+          _ProfileMenuGroup(
+            cardBgColor: cardBgColor,
+            children: [
+              _ProfileMenuTile(
+                icon: PhosphorIconsRegular.downloadSimple,
+                iconColor: const Color(0xFF00A389),
+                title: 'Выгрузить все данные',
+                subtitle: 'Экспорт истории в формате JSON',
+                textColor: textColor,
+                subtitleColor: subtitleColor,
+                onTap: () => _handleExportData(context),
+              ),
+              _ProfileMenuTile(
+                icon: PhosphorIconsRegular.trashSimple,
+                iconColor: const Color(0xFFFF3B30),
+                title: 'Удалить аккаунт',
+                subtitle: 'Безвозвратное удаление всех записей',
+                textColor: const Color(0xFFFF3B30),
+                subtitleColor: subtitleColor,
+                onTap: () => _handleDeleteAccount(context),
               ),
             ],
           ),

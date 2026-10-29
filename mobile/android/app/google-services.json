@@ -1,0 +1,47 @@
+{
+  "project_info": {
+    "project_number": "104473444092",
+    "project_id": "finance-tracker-f70cb",
+    "storage_bucket": "finance-tracker-f70cb.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:104473444092:android:6a0f7bc1dafe339d0e6179",
+        "android_client_info": {
+          "package_name": "kg.finance_tracker.finance_tracker_mobile"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "104473444092-6qnffro7gbtjiaac0mh7sg0dgmhtd2l4.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "kg.finance_tracker.finance_tracker_mobile",
+            "certificate_hash": "b7faf167f30f3ade876e6a01d7d9014fff860983"
+          }
+        },
+        {
+          "client_id": "104473444092-5hqu4o63arq918hssc1nqnci2l6mrnqc.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyA1A-tEfj6rrKyuMWt-RHlv1TPwcQPLpTc"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "104473444092-5hqu4o63arq918hssc1nqnci2l6mrnqc.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

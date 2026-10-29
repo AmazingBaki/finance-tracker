@@ -15,21 +15,14 @@ class FakeGoogleSignInAccount extends Fake implements GoogleSignInAccount {
   @override
   final String? photoUrl = null;
   @override
-  final String? serverAuthCode = 'mock_auth_code_123';
-
-  @override
-  Future<GoogleSignInAuthentication> get authentication =>
-      Future.value(FakeGoogleSignInAuthentication());
+  GoogleSignInAuthentication get authentication =>
+      FakeGoogleSignInAuthentication();
 }
 
 class FakeGoogleSignInAuthentication extends Fake
     implements GoogleSignInAuthentication {
   @override
   final String? idToken = 'mock_id_token_xyz';
-  @override
-  final String? accessToken = 'mock_access_token_xyz';
-  @override
-  final String? serverAuthCode = 'mock_auth_code_123';
 }
 
 class FakeGoogleSignIn extends Fake implements GoogleSignIn {
@@ -39,12 +32,27 @@ class FakeGoogleSignIn extends Fake implements GoogleSignIn {
   final bool shouldThrow;
 
   @override
-  Future<GoogleSignInAccount?> signIn() async {
+  Future<void> initialize({
+    String? clientId,
+    String? serverClientId,
+    String? nonce,
+    String? hostedDomain,
+  }) async {}
+
+  @override
+  Future<void> signOut() async {}
+
+  @override
+  Future<GoogleSignInAccount> authenticate({
+    List<String> scopeHint = const <String>[],
+  }) async {
     if (shouldThrow) {
       throw Exception('Google Play Services unavailable');
     }
     if (!returnAccount) {
-      return null; // Simulated user cancellation
+      throw const GoogleSignInException(
+        code: GoogleSignInExceptionCode.canceled,
+      );
     }
     return FakeGoogleSignInAccount();
   }
@@ -95,25 +103,32 @@ void main() {
       controller = AuthController(repository, apiClient);
     });
 
-    test('successful Google sign in logs in user and sets authenticated status', () async {
-      final fakeGoogle = FakeGoogleSignIn(returnAccount: true);
+    test(
+      'successful Google sign in logs in user and sets authenticated status',
+      () async {
+        final fakeGoogle = FakeGoogleSignIn(returnAccount: true);
 
-      final result = await controller.signInWithGoogle(customGoogleSignIn: fakeGoogle);
+        final result = await controller.signInWithGoogle(
+          customGoogleSignIn: fakeGoogle,
+        );
 
-      expect(result, isTrue);
-      expect(controller.isAuthenticated, isTrue);
-      expect(controller.status, AuthStatus.authenticated);
-      expect(controller.user?.email, 'tester@gmail.com');
-      expect(repository.loginCalled, isTrue);
-      expect(repository.passedIdToken, 'mock_id_token_xyz');
-      expect(controller.isSubmitting, isFalse);
-      expect(controller.errorMessage, isNull);
-    });
+        expect(result, isTrue);
+        expect(controller.isAuthenticated, isTrue);
+        expect(controller.status, AuthStatus.authenticated);
+        expect(controller.user?.email, 'tester@gmail.com');
+        expect(repository.loginCalled, isTrue);
+        expect(repository.passedIdToken, 'mock_id_token_xyz');
+        expect(controller.isSubmitting, isFalse);
+        expect(controller.errorMessage, isNull);
+      },
+    );
 
     test('cancelled Google sign in does not throw, does not freeze, and leaves unauthenticated', () async {
       final fakeGoogle = FakeGoogleSignIn(returnAccount: false);
 
-      final result = await controller.signInWithGoogle(customGoogleSignIn: fakeGoogle);
+      final result = await controller.signInWithGoogle(
+        customGoogleSignIn: fakeGoogle,
+      );
 
       expect(result, isFalse);
       expect(controller.isAuthenticated, isFalse);
@@ -122,15 +137,23 @@ void main() {
       expect(controller.errorMessage, isNull);
     });
 
-    test('error during Google sign in sets errorMessage and isSubmitting to false', () async {
-      final fakeGoogle = FakeGoogleSignIn(shouldThrow: true);
+    test(
+      'error during Google sign in sets errorMessage and isSubmitting to false',
+      () async {
+        final fakeGoogle = FakeGoogleSignIn(shouldThrow: true);
 
-      final result = await controller.signInWithGoogle(customGoogleSignIn: fakeGoogle);
+        final result = await controller.signInWithGoogle(
+          customGoogleSignIn: fakeGoogle,
+        );
 
-      expect(result, isFalse);
-      expect(controller.isAuthenticated, isFalse);
-      expect(controller.isSubmitting, isFalse);
-      expect(controller.errorMessage, contains('Google Play Services unavailable'));
-    });
+        expect(result, isFalse);
+        expect(controller.isAuthenticated, isFalse);
+        expect(controller.isSubmitting, isFalse);
+        expect(
+          controller.errorMessage,
+          contains('Google Play Services unavailable'),
+        );
+      },
+    );
   });
 }

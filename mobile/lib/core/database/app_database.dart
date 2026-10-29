@@ -3,7 +3,6 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:path/path.dart';
 import 'package:sqflite/sqflite.dart';
-import 'package:sqflite_common_ffi_web/sqflite_ffi_web.dart';
 import 'package:uuid/uuid.dart';
 
 class AppDatabase {
@@ -30,14 +29,7 @@ class AppDatabase {
     }
 
     if (kIsWeb) {
-      return await databaseFactoryFfiWeb.openDatabase(
-        'finance_tracker_web_v1.db',
-        options: OpenDatabaseOptions(
-          version: 2,
-          onCreate: _createDb,
-          onUpgrade: _upgradeDb,
-        ),
-      );
+      throw UnsupportedError('Web platform is not supported in mobile app.');
     }
 
     final dbPath = await getDatabasesPath();

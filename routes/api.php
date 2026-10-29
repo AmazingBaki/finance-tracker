@@ -40,6 +40,8 @@ Route::prefix('v1')->group(function () {
         Route::delete('auth/sessions/{id}', [AuthController::class, 'revokeSession']);
         Route::post('auth/logout-all', [AuthController::class, 'logoutAll']);
         Route::post('auth/change-password', [AuthController::class, 'changePassword']);
+        Route::get('auth/export-data', [AuthController::class, 'exportData']);
+        Route::delete('auth/delete-account', [AuthController::class, 'deleteAccount']);
         Route::patch('accounts/{account}/archive', [AccountController::class, 'archive']);
         Route::patch('accounts/{account}/unarchive', [AccountController::class, 'unarchive']);
         Route::apiResource('accounts', AccountController::class);
