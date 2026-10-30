@@ -133,7 +133,7 @@
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                         <div>
                             <label class="block text-xs font-semibold text-slate-400 uppercase tracking-wider mb-1">Дата</label>
-                            <input type="date" name="transacted_at" required value="{{ old('transacted_at', date('Y-m-d')) }}"
+                            <input type="date" name="transaction_date" required value="{{ old('transaction_date', date('Y-m-d')) }}"
                                 class="w-full px-3 py-2 rounded-xl bg-slate-900/90 border border-slate-700 text-white text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500 transition">
                         </div>
                         <div>
@@ -223,7 +223,7 @@
                                     <div class="text-xs text-slate-400 flex items-center gap-2 mt-0.5">
                                         <span>{{ $tx->account?->name }}</span>
                                         <span>&bull;</span>
-                                        <span>{{ \Carbon\Carbon::parse($tx->transacted_at)->translatedFormat('d M Y') }}</span>
+                                        <span>{{ \Carbon\Carbon::parse($tx->transaction_date)->translatedFormat('d M Y') }}</span>
                                         @if($tx->description)
                                             <span>&bull;</span>
                                             <span class="text-slate-300 italic">{{ Str::limit($tx->description, 30) }}</span>
@@ -258,3 +258,4 @@
 
 </div>
 @endsection
+

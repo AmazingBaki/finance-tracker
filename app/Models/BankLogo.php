@@ -49,3 +49,4 @@ class BankLogo extends Model
         return $this->hasMany(Account::class);
     }
 }
+

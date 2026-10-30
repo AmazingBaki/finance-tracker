@@ -140,17 +140,6 @@ class _CustomDonutBudgetCardState extends State<CustomDonutBudgetCard> {
         ? categories[_touchedIndex]
         : (categories.isNotEmpty ? categories.first : null);
 
-    final activeIcon = activeCategory != null
-        ? AppIcons.categoryIcon(activeCategory.categoryName)
-        : (isExpense ? Icons.arrow_upward_rounded : Icons.arrow_downward_rounded);
-
-    final activeColor = activeCategory != null
-        ? _getColor(
-            _touchedIndex >= 0 ? _touchedIndex : 0,
-            activeCategory.categoryColor,
-          )
-        : (isExpense ? const Color(0xFFFF3B30) : const Color(0xFF00A389));
-
     return Column(
       children: [
         // Larger Donut Ring Chart Container
@@ -197,28 +186,24 @@ class _CustomDonutBudgetCardState extends State<CustomDonutBudgetCard> {
                           final isTouched = i == _touchedIndex;
                           final item = categories[i];
                           final color = _getColor(i, item.categoryColor);
+                          final percent = item.percentage;
+                          final showBadge = percent >= 4.0; // Не показывать иконку для мелких долей
+
                           return PieChartSectionData(
                             color: color,
                             value: item.total,
                             title: '',
                             radius: isTouched ? 30.0 : 20.0,
+                            badgeWidget: showBadge
+                                ? _Badge(
+                                    icon: AppIcons.categoryIcon(item.categoryName),
+                                    color: color,
+                                    size: isTouched ? 36.0 : 28.0,
+                                  )
+                                : null,
+                            badgePositionPercentageOffset: 1.15,
                           );
                         }),
-                ),
-              ),
-              Positioned(
-                top: -30,
-                child: Container(
-                  padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(
-                    color: activeColor.withValues(alpha: 0.12),
-                    shape: BoxShape.circle,
-                  ),
-                  child: Icon(
-                    activeIcon,
-                    color: activeColor,
-                    size: 28,
-                  ),
                 ),
               ),
               Column(
@@ -787,6 +772,39 @@ class _CustomDonutBudgetCardState extends State<CustomDonutBudgetCard> {
             );
           }),
       ],
+    );
+  }
+}
+
+class _Badge extends StatelessWidget {
+  const _Badge({
+    required this.icon,
+    required this.color,
+    required this.size,
+  });
+
+  final IconData icon;
+  final Color color;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedContainer(
+      duration: const Duration(milliseconds: 200),
+      width: size,
+      height: size,
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.15),
+        shape: BoxShape.circle,
+        border: Border.all(color: color.withValues(alpha: 0.5), width: 1.5),
+      ),
+      child: Center(
+        child: Icon(
+          icon,
+          color: color,
+          size: size * 0.55,
+        ),
+      ),
     );
   }
 }

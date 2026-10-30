@@ -97,7 +97,7 @@ class WebAndAdminTest extends TestCase
             'category_id' => $category->id,
             'type' => 'expense',
             'amount' => 250,
-            'transacted_at' => now()->toDateString(),
+            'transaction_date' => now()->toDateString(),
             'note' => 'Обед в столовой',
         ]);
 
@@ -193,3 +193,4 @@ class WebAndAdminTest extends TestCase
         ]);
     }
 }
+

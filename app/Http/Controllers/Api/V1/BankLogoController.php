@@ -77,3 +77,4 @@ class BankLogoController extends Controller
         return response()->json(['message' => 'Логотип удален']);
     }
 }
+

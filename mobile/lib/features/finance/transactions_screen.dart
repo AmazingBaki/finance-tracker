@@ -91,8 +91,10 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
             onPressed: () => context.pop(true),
             style: FilledButton.styleFrom(
               backgroundColor: const Color(0xFFFF3B30),
+              foregroundColor: Colors.white,
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
             ),
-            child: Text(isTransfer ? 'Отменить перевод' : 'Удалить'),
+            child: Text(isTransfer ? 'Отменить перевод' : 'Удалить', style: const TextStyle(fontWeight: FontWeight.w700)),
           ),
         ],
       ),
@@ -108,11 +110,23 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
           transaction.id,
         );
       }
-      if (mounted) await _load();
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(isTransfer ? 'Перевод отменён' : 'Операция удалена'),
+            backgroundColor: const Color(0xFF34C759), // Success
+          ),
+        );
+        await _load();
+      }
     } catch (error) {
       if (mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text(error.toString())));
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(error.toString()),
+            backgroundColor: const Color(0xFFFF3B30), // Error
+          )
+        );
       }
     }
   }

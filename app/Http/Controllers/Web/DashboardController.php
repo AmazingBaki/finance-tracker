@@ -58,7 +58,7 @@ class DashboardController extends Controller
             $query->where('category_id', $request->input('category_id'));
         }
 
-        $transactions = $query->orderByDesc('transacted_at')
+        $transactions = $query->orderByDesc('transaction_date')
             ->orderByDesc('created_at')
             ->paginate(20)
             ->withQueryString();
@@ -70,13 +70,13 @@ class DashboardController extends Controller
         $monthlyExpenses = (float) Transaction::query()
             ->where('user_id', $user->id)
             ->where('type', 'expense')
-            ->whereBetween('transacted_at', [$startOfMonth, $endOfMonth])
+            ->whereBetween('transaction_date', [$startOfMonth, $endOfMonth])
             ->sum('amount');
 
         $monthlyIncomes = (float) Transaction::query()
             ->where('user_id', $user->id)
             ->where('type', 'income')
-            ->whereBetween('transacted_at', [$startOfMonth, $endOfMonth])
+            ->whereBetween('transaction_date', [$startOfMonth, $endOfMonth])
             ->sum('amount');
 
         $totalBalance = (float) $accounts->where('include_in_total', true)->sum('current_balance');
@@ -96,3 +96,4 @@ class DashboardController extends Controller
         ));
     }
 }
+

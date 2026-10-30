@@ -68,3 +68,4 @@ class BankLogoSeeder extends Seeder
         }
     }
 }
+
