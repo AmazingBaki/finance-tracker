@@ -387,6 +387,14 @@ class FinanceController extends ChangeNotifier {
     String? description,
     String? exchangeRate,
   }) async {
+    String? actualExchangeRate = exchangeRate;
+    if (actualExchangeRate == null || actualExchangeRate.trim().isEmpty) {
+      final account = accounts.where((a) => a.id == accountId).firstOrNull;
+      if (account != null && account.exchangeRateToBase != 1.0) {
+        actualExchangeRate = account.exchangeRateToBase.toString();
+      }
+    }
+
     try {
       await _repository.saveTransaction(
         transactionId: transactionId,
@@ -396,7 +404,7 @@ class FinanceController extends ChangeNotifier {
         amount: amount,
         date: date,
         description: description,
-        exchangeRate: exchangeRate,
+        exchangeRate: actualExchangeRate,
       );
       await loadDashboard();
     } on ApiException catch (error) {
@@ -410,10 +418,10 @@ class FinanceController extends ChangeNotifier {
         'category_name': current?.category?.name,
         'type': type,
         'amount': amount,
-        'exchange_rate': exchangeRate,
-        'amount_in_base_currency': exchangeRate == null
+        'exchange_rate': actualExchangeRate,
+        'amount_in_base_currency': actualExchangeRate == null
             ? null
-            : double.parse(amount) * double.parse(exchangeRate),
+            : double.parse(amount) * double.parse(actualExchangeRate),
         'transaction_date': date.toIso8601String(),
         'description': description?.trim().isEmpty == true ? null : description,
         'transfer_id': current?.transferId,

@@ -70,3 +70,5 @@ mobile/build/
 mobile/.temp/
 mobile/*.png
 mobile/test-results/
+
+*.apk

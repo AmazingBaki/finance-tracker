@@ -57,10 +57,7 @@ void main() {
       expect(find.text('Новый расход'), findsOneWidget);
 
       // Вводим сумму (первый TextFormField без label)
-      final amountField = find.descendant(
-        of: find.byType(TextFormField),
-        matching: find.byWidgetPredicate((w) => w is TextFormField && w.decoration?.hintText == '0'),
-      );
+      final amountField = find.byType(TextFormField).first;
       await tester.enterText(amountField, '999');
 
       // Вводим заметку
@@ -113,12 +110,6 @@ void main() {
 
       // --- DELETE (Удаление) ---
       // Нажимаем на меню 3 точек (PopupMenuButton) рядом с транзакцией
-      final popupMenuIcon = find.descendant(
-        of: find.ancestor(of: updatedTx, matching: find.byType(ListTile)),
-        matching: find.byIcon(Icons.more_vert_rounded), // fallback if needed
-      );
-
-      // Try by type if specific icon fails
       final popupMenu = find.descendant(
         of: find.ancestor(of: updatedTx, matching: find.byType(ListTile)),
         matching: find.byType(PopupMenuButton<String>),

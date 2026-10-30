@@ -7,7 +7,7 @@ abstract final class ApiConfig {
 
   static String? _runtimeCustomUrl;
 
-  static const String productionUrl = 'https://api.myfinance.app/v1';
+  static const String externalTunnelUrl = 'https://broadband-nextel-lovers-thu.trycloudflare.com/api/v1';
   static const String androidEmulatorUrl = 'http://10.0.2.2:8081/api/v1';
   static const String localhostUrl = 'http://127.0.0.1:8081/api/v1';
 
@@ -33,16 +33,12 @@ abstract final class ApiConfig {
   }
 
   static String get baseUrl {
+    if (_configuredUrl.isNotEmpty) return _configuredUrl;
+
     if (_runtimeCustomUrl != null && _runtimeCustomUrl!.isNotEmpty) {
       return _runtimeCustomUrl!;
     }
 
-    if (_configuredUrl.isNotEmpty) return _configuredUrl;
-
-    if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
-      return androidEmulatorUrl;
-    }
-
-    return localhostUrl;
+    return externalTunnelUrl;
   }
 }

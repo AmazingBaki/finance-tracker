@@ -201,7 +201,7 @@ class _CustomDonutBudgetCardState extends State<CustomDonutBudgetCard> {
                                     size: isTouched ? 36.0 : 28.0,
                                   )
                                 : null,
-                            badgePositionPercentageOffset: 1.15,
+                            badgePositionPercentageOffset: 2.00,
                           );
                         }),
                 ),
