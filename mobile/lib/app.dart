@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 import 'package:quick_actions/quick_actions.dart';
@@ -361,6 +362,15 @@ class _FinanceTrackerAppState extends State<FinanceTrackerApp> {
       themeMode: themeCtrl.themeMode,
       themeAnimationDuration: AppMotion.slow,
       themeAnimationCurve: AppMotion.standard,
+      localizationsDelegates: const [
+        GlobalMaterialLocalizations.delegate,
+        GlobalWidgetsLocalizations.delegate,
+        GlobalCupertinoLocalizations.delegate,
+      ],
+      supportedLocales: const [
+        Locale('ru', 'RU'),
+      ],
+      locale: const Locale('ru', 'RU'),
       builder: (context, child) {
         final security = context.watch<SecurityController>();
         final auth = context.watch<AuthController>();

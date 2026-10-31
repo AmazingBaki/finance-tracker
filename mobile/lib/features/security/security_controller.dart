@@ -4,6 +4,8 @@ import 'package:crypto/crypto.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:local_auth/local_auth.dart';
+import 'package:local_auth_android/local_auth_android.dart';
+import 'package:local_auth_darwin/local_auth_darwin.dart';
 
 import '../../core/api/api_exception.dart';
 import '../../models/session.dart';
@@ -228,8 +230,15 @@ class SecurityController extends ChangeNotifier with WidgetsBindingObserver {
     try {
       final authenticated = await _localAuth.authenticate(
         localizedReason: 'Подтвердите личность для входа в приложение',
-        biometricOnly: true,
-        persistAcrossBackgrounding: true,
+        authMessages: const [
+          AndroidAuthMessages(
+            signInTitle: 'Аутентификация требуется',
+            cancelButton: 'Отмена',
+          ),
+          IOSAuthMessages(
+            cancelButton: 'Отмена',
+          ),
+        ],
       );
 
       if (authenticated) {

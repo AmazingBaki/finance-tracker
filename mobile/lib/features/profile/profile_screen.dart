@@ -36,13 +36,47 @@ class ProfileScreen extends StatelessWidget {
 
     showDialog<void>(
       context: context,
+      useRootNavigator: true,
       barrierDismissible: false,
-      builder: (_) => const Center(child: CircularProgressIndicator()),
+      builder: (_) => PopScope(
+        canPop: false,
+        child: Center(
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 24),
+            decoration: BoxDecoration(
+              color: cardBgColor,
+              borderRadius: BorderRadius.circular(20),
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: 0.2),
+                  blurRadius: 16,
+                  offset: const Offset(0, 4),
+                ),
+              ],
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const CircularProgressIndicator(color: Color(0xFF00A389)),
+                const SizedBox(height: 16),
+                Text(
+                  'Сбор данных...',
+                  style: TextStyle(
+                    color: textColor,
+                    fontSize: 15,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
     );
 
     final data = await auth.exportData();
     if (context.mounted) {
-      Navigator.of(context).pop();
+      Navigator.of(context, rootNavigator: true).pop();
     }
 
     if (data == null) {
@@ -104,7 +138,7 @@ class ProfileScreen extends StatelessWidget {
         ),
         actions: [
           TextButton(
-            onPressed: () => ctx.pop(),
+            onPressed: () => Navigator.of(ctx, rootNavigator: true).pop(),
             child: Text('Закрыть', style: TextStyle(color: textColor)),
           ),
           FilledButton.icon(
@@ -116,7 +150,7 @@ class ProfileScreen extends StatelessWidget {
             label: const Text('Скопировать JSON'),
             onPressed: () {
               Clipboard.setData(ClipboardData(text: jsonString));
-              ctx.pop();
+              Navigator.of(ctx, rootNavigator: true).pop();
               ScaffoldMessenger.of(context).showSnackBar(
                 const SnackBar(
                   content: Text('Данные скопированы в буфер обмена'),
@@ -229,8 +263,42 @@ class ProfileScreen extends StatelessWidget {
 
       showDialog<void>(
         context: context,
+        useRootNavigator: true,
         barrierDismissible: false,
-        builder: (_) => const Center(child: CircularProgressIndicator()),
+        builder: (_) => PopScope(
+          canPop: false,
+          child: Center(
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 24),
+              decoration: BoxDecoration(
+                color: cardBgColor,
+                borderRadius: BorderRadius.circular(20),
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.black.withValues(alpha: 0.2),
+                    blurRadius: 16,
+                    offset: const Offset(0, 4),
+                  ),
+                ],
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const CircularProgressIndicator(color: Color(0xFFFF3B30)),
+                  const SizedBox(height: 16),
+                  Text(
+                    'Удаление аккаунта...',
+                    style: TextStyle(
+                      color: textColor,
+                      fontSize: 15,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
       );
 
       final success = await auth.deleteAccount(
@@ -239,7 +307,7 @@ class ProfileScreen extends StatelessWidget {
       );
 
       if (context.mounted) {
-        Navigator.of(context).pop();
+        Navigator.of(context, rootNavigator: true).pop();
       }
 
       if (success && context.mounted) {

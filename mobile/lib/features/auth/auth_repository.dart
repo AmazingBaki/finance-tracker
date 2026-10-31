@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:dio/dio.dart';
 
 import '../../core/api/api_client.dart';
@@ -137,10 +139,21 @@ class AuthRepository {
 
   Future<Map<String, dynamic>> exportData() async {
     try {
-      final response = await _apiClient.dio.get<Map<String, dynamic>>(
+      final response = await _apiClient.dio.get<dynamic>(
         '/auth/export-data',
       );
-      return response.data!['data'] as Map<String, dynamic>;
+      final raw = response.data;
+      final Map<String, dynamic> body;
+      if (raw is String) {
+        body = jsonDecode(raw) as Map<String, dynamic>;
+      } else if (raw is Map<String, dynamic>) {
+        body = raw;
+      } else if (raw is Map) {
+        body = Map<String, dynamic>.from(raw);
+      } else {
+        throw Exception('Неверный формат ответа от сервера');
+      }
+      return body['data'] as Map<String, dynamic>;
     } on DioException catch (error) {
       throw ApiException.fromDio(error);
     }
