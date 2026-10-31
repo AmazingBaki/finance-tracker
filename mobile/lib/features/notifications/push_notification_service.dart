@@ -59,14 +59,17 @@ class PushNotificationService {
         sound: true,
       );
 
-      _tokenSubscription = _messaging.onRegistered.listen((token) async {
+      _tokenSubscription = _messaging.onTokenRefresh.listen((token) async {
         try {
           await _registerToken(token);
         } catch (error) {
           debugPrint('Не удалось обновить FCM-токен: $error');
         }
       });
-      await _messaging.register();
+      final token = await _messaging.getToken();
+      if (token != null && token.isNotEmpty) {
+        await _registerToken(token);
+      }
       _messageSubscription = FirebaseMessaging.onMessage.listen((_) {
         unawaited(onNotificationReceived());
       });
@@ -96,7 +99,7 @@ class PushNotificationService {
     }
 
     try {
-      await _messaging.unregister();
+      await _messaging.deleteToken();
     } catch (error) {
       debugPrint('Не удалось отключить Firebase Messaging: $error');
     }

@@ -33,6 +33,21 @@ class _LoginScreenState extends State<LoginScreen> {
     );
   }
 
+  Future<void> _signInWithGoogle() async {
+    final success = await context.read<AuthController>().signInWithGoogle();
+    if (!success && mounted) {
+      final error = context.read<AuthController>().errorMessage;
+      if (error != null && error.isNotEmpty) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(error),
+            backgroundColor: const Color(0xFFFF3B30),
+          ),
+        );
+      }
+    }
+  }
+
   Widget _buildInputField({
     required BuildContext context,
     required String label,
@@ -223,9 +238,28 @@ class _LoginScreenState extends State<LoginScreen> {
                             ? 'Введите пароль'
                             : null,
                       ),
+                      Align(
+                        alignment: Alignment.centerRight,
+                        child: TextButton(
+                          onPressed: () => context.push('/forgot-password'),
+                          style: TextButton.styleFrom(
+                            padding: const EdgeInsets.symmetric(horizontal: 0, vertical: 12),
+                            minimumSize: Size.zero,
+                            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                          ),
+                          child: Text(
+                            'Забыли пароль?',
+                            style: TextStyle(
+                              color: primaryColor,
+                              fontSize: 13,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
+                      ),
 
                       if (auth.errorMessage != null) ...[
-                        const SizedBox(height: 20),
+                        const SizedBox(height: 12),
                         Container(
                           padding: const EdgeInsets.all(14),
                           decoration: BoxDecoration(
@@ -339,7 +373,7 @@ class _LoginScreenState extends State<LoginScreen> {
                             : const Color(0xFFE5E5EA),
                       ),
                     ),
-                    onPressed: () {}, // To be connected later
+                    onPressed: auth.isSubmitting ? null : _signInWithGoogle,
                     child: const Row(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [

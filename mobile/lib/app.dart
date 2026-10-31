@@ -1,11 +1,15 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 import 'package:quick_actions/quick_actions.dart';
 
 import 'features/auth/auth_controller.dart';
+import 'features/auth/forgot_password_screen.dart';
 import 'features/auth/login_screen.dart';
 import 'features/auth/register_screen.dart';
+import 'features/auth/reset_password_screen.dart';
+import 'features/auth/welcome_screen.dart';
 import 'features/finance/account_detail_screen.dart';
 import 'features/finance/account_form_screen.dart';
 import 'features/finance/expense_calendar_screen.dart';
@@ -145,8 +149,14 @@ class _FinanceTrackerAppState extends State<FinanceTrackerApp> {
     },
     routes: [
       GoRoute(path: '/onboarding', builder: (_, _) => const OnboardingScreen()),
+      GoRoute(path: '/welcome', builder: (_, _) => const WelcomeScreen()),
       GoRoute(path: '/login', builder: (_, _) => const LoginScreen()),
       GoRoute(path: '/register', builder: (_, _) => const RegisterScreen()),
+      GoRoute(path: '/forgot-password', builder: (_, _) => const ForgotPasswordScreen()),
+      GoRoute(
+        path: '/reset-password',
+        builder: (_, state) => ResetPasswordScreen(email: state.extra as String? ?? ''),
+      ),
       StatefulShellRoute.indexedStack(
         builder: (context, state, navigationShell) {
           return MainShellScreen(navigationShell: navigationShell);
@@ -352,6 +362,15 @@ class _FinanceTrackerAppState extends State<FinanceTrackerApp> {
       themeMode: themeCtrl.themeMode,
       themeAnimationDuration: AppMotion.slow,
       themeAnimationCurve: AppMotion.standard,
+      localizationsDelegates: const [
+        GlobalMaterialLocalizations.delegate,
+        GlobalWidgetsLocalizations.delegate,
+        GlobalCupertinoLocalizations.delegate,
+      ],
+      supportedLocales: const [
+        Locale('ru', 'RU'),
+      ],
+      locale: const Locale('ru', 'RU'),
       builder: (context, child) {
         final security = context.watch<SecurityController>();
         final auth = context.watch<AuthController>();

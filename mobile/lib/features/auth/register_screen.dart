@@ -36,6 +36,21 @@ class _RegisterScreenState extends State<RegisterScreen> {
     );
   }
 
+  Future<void> _signInWithGoogle() async {
+    final success = await context.read<AuthController>().signInWithGoogle();
+    if (!success && mounted) {
+      final error = context.read<AuthController>().errorMessage;
+      if (error != null && error.isNotEmpty) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(error),
+            backgroundColor: const Color(0xFFFF3B30),
+          ),
+        );
+      }
+    }
+  }
+
   Widget _buildInputField({
     required BuildContext context,
     required String label,
@@ -233,8 +248,9 @@ class _RegisterScreenState extends State<RegisterScreen> {
                           ),
                         ),
                         validator: (value) {
-                          if (value == null || value.length < 8)
+                          if (value == null || value.length < 8) {
                             return 'Минимум 8 символов';
+                          }
                           if (!RegExp('[A-Za-zА-Яа-яЁё]').hasMatch(value) ||
                               !RegExp('[0-9]').hasMatch(value)) {
                             return 'Добавьте буквы и цифры';
@@ -358,7 +374,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                             : const Color(0xFFE5E5EA),
                       ),
                     ),
-                    onPressed: () {}, // To be connected later
+                    onPressed: auth.isSubmitting ? null : _signInWithGoogle,
                     child: const Row(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
