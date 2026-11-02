@@ -218,6 +218,9 @@ class FinanceRepository {
     String? categoryId,
     DateTime? from,
     DateTime? to,
+    String? search,
+    int? page,
+    int? perPage,
     bool fetchAllPages = false,
   }) async {
     final pendingIds = await _database.getPendingTransactionIds().catchError(
@@ -225,7 +228,7 @@ class FinanceRepository {
     );
 
     try {
-      final query = <String, dynamic>{'per_page': 100};
+      final query = <String, dynamic>{'per_page': perPage ?? 100};
       if (type != null) query['type'] = type;
       if (accountId != null) query['account_id'] = accountId;
       if (categoryId != null && categoryId.isNotEmpty) {
@@ -235,14 +238,15 @@ class FinanceRepository {
       }
       if (from != null) query['from'] = _date(from);
       if (to != null) query['to'] = _date(to);
+      if (search != null && search.isNotEmpty) query['search'] = search;
 
       final txList = <FinanceTransaction>[];
       final rawTransactions = <Map<String, dynamic>>[];
-      var page = 1;
+      var currentPage = page ?? 1;
       var lastPage = 1;
 
       do {
-        query['page'] = page;
+        query['page'] = currentPage;
         final response = await _apiClient.dio.get<Map<String, dynamic>>(
           '/transactions',
           queryParameters: query,
@@ -259,8 +263,8 @@ class FinanceRepository {
         lastPage = meta is Map
             ? int.tryParse(meta['last_page']?.toString() ?? '') ?? 1
             : 1;
-        page++;
-      } while (fetchAllPages && page <= lastPage);
+        currentPage++;
+      } while (fetchAllPages && currentPage <= lastPage);
 
       // Cache to local SQLite for offline access
       try {
