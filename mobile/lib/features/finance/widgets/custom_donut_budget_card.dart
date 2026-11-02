@@ -6,6 +6,7 @@ import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
 import '../../../core/theme/app_icons.dart';
+import '../../../models/account.dart';
 import '../../../models/finance_transaction.dart';
 import '../../../models/report_models.dart';
 import '../../budgets/budgets_controller.dart';
@@ -404,6 +405,49 @@ class _CustomDonutBudgetCardState extends State<CustomDonutBudgetCard> {
     );
   }
 
+  Future<void> _confirmDeleteAccount(BuildContext context, Account acc) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Удаление счёта'),
+        content: Text(
+          'Вы действительно хотите удалить счёт «${acc.name}»?\n\n'
+          'Все связанные с ним операции также будут удалены.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: const Text('Отмена'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(ctx).pop(true),
+            style: FilledButton.styleFrom(
+              backgroundColor: const Color(0xFFFF3B30),
+            ),
+            child: const Text('Удалить'),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed != true || !context.mounted) return;
+
+    try {
+      await context.read<FinanceController>().deleteAccount(acc.id);
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Счёт успешно удалён')),
+        );
+      }
+    } catch (e) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(e.toString().replaceAll('Exception: ', ''))),
+        );
+      }
+    }
+  }
+
   Widget _buildAccountsSection(
     FinanceController finance,
     NumberFormat formatter,
@@ -517,51 +561,116 @@ class _CustomDonutBudgetCardState extends State<CustomDonutBudgetCard> {
 
           return Container(
             margin: const EdgeInsets.only(bottom: 10),
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
             decoration: BoxDecoration(
               color: cardBg,
               borderRadius: BorderRadius.circular(16),
               border: Border.all(color: borderColor, width: 1),
             ),
-            child: Row(
-              children: [
-                AppIconBadge(
-                  icon: AppIcons.accountIcon(acc.type),
-                  color: color,
-                  badgeSize: 38,
-                  size: 20,
-                  borderRadius: 10,
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+            clipBehavior: Clip.antiAlias,
+            child: Material(
+              color: Colors.transparent,
+              child: InkWell(
+                onTap: () => context.push('/accounts/${acc.id}'),
+                borderRadius: BorderRadius.circular(16),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                  child: Row(
                     children: [
+                      AppIconBadge(
+                        icon: AppIcons.accountIcon(acc.type),
+                        color: color,
+                        badgeSize: 38,
+                        size: 20,
+                        borderRadius: 10,
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              acc.name,
+                              style: TextStyle(
+                                color: textColor,
+                                fontSize: 16,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              'Сумма:',
+                              style: TextStyle(color: subtitleColor, fontSize: 12),
+                            ),
+                          ],
+                        ),
+                      ),
                       Text(
-                        acc.name,
+                        '${formatter.format(acc.currentBalance)} ${acc.currency.code}',
                         style: TextStyle(
                           color: textColor,
                           fontSize: 16,
-                          fontWeight: FontWeight.w700,
+                          fontWeight: FontWeight.w800,
                         ),
                       ),
-                      const SizedBox(height: 2),
-                      Text(
-                        'Сумма:',
-                        style: TextStyle(color: subtitleColor, fontSize: 12),
+                      PopupMenuButton<String>(
+                        icon: const Icon(
+                          PhosphorIconsRegular.dotsThreeVertical,
+                          size: 20,
+                          color: Color(0xFF8E8E93),
+                        ),
+                        onSelected: (value) async {
+                          if (value == 'open') {
+                            await context.push('/accounts/${acc.id}');
+                          } else if (value == 'edit') {
+                            await context.push('/accounts/edit', extra: acc);
+                          } else if (value == 'delete') {
+                            _confirmDeleteAccount(context, acc);
+                          }
+                        },
+                        itemBuilder: (ctx) => const [
+                          PopupMenuItem(
+                            value: 'open',
+                            child: Row(
+                              children: [
+                                Icon(PhosphorIconsRegular.arrowSquareOut, size: 18),
+                                SizedBox(width: 8),
+                                Text('Открыть'),
+                              ],
+                            ),
+                          ),
+                          PopupMenuItem(
+                            value: 'edit',
+                            child: Row(
+                              children: [
+                                Icon(PhosphorIconsRegular.pencilSimple, size: 18),
+                                SizedBox(width: 8),
+                                Text('Редактировать'),
+                              ],
+                            ),
+                          ),
+                          PopupMenuItem(
+                            value: 'delete',
+                            child: Row(
+                              children: [
+                                Icon(
+                                  PhosphorIconsRegular.trash,
+                                  size: 18,
+                                  color: Color(0xFFFF3B30),
+                                ),
+                                SizedBox(width: 8),
+                                Text(
+                                  'Удалить',
+                                  style: TextStyle(color: Color(0xFFFF3B30)),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
                       ),
                     ],
                   ),
                 ),
-                Text(
-                  '${formatter.format(acc.currentBalance)} ${acc.currency.code}',
-                  style: TextStyle(
-                    color: textColor,
-                    fontSize: 16,
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-              ],
+              ),
             ),
           );
         }),
