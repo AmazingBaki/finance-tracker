@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 
 import '../../core/api/api_client.dart';
+import '../../core/database/app_database.dart';
 import '../../models/user.dart';
 import 'auth_repository.dart';
 
@@ -11,7 +12,10 @@ enum AuthStatus { loading, authenticated, unauthenticated }
 
 class AuthController extends ChangeNotifier {
   AuthController(this._repository, ApiClient apiClient) {
-    _unauthorizedSubscription = apiClient.unauthorized.listen((_) {
+    _unauthorizedSubscription = apiClient.unauthorized.listen((_) async {
+      try {
+        await AppDatabase.instance.clearAll();
+      } catch (_) {}
       user = null;
       status = AuthStatus.unauthenticated;
       notifyListeners();
@@ -168,7 +172,12 @@ class AuthController extends ChangeNotifier {
     try {
       await _initializedGoogleSignIn?.signOut();
     } catch (_) {}
-    await _repository.logout();
+    try {
+      await _repository.logout();
+    } catch (_) {}
+    try {
+      await AppDatabase.instance.clearAll();
+    } catch (_) {}
     user = null;
     status = AuthStatus.unauthenticated;
     notifyListeners();

@@ -9,9 +9,14 @@ import '../../models/finance_transaction.dart';
 import 'finance_controller.dart';
 
 class AccountDetailScreen extends StatefulWidget {
-  const AccountDetailScreen({super.key, required this.accountId});
+  const AccountDetailScreen({
+    super.key,
+    required this.accountId,
+    this.initialAccount,
+  });
 
   final String accountId;
+  final Account? initialAccount;
 
   @override
   State<AccountDetailScreen> createState() => _AccountDetailScreenState();
@@ -26,6 +31,7 @@ class _AccountDetailScreenState extends State<AccountDetailScreen> {
   @override
   void initState() {
     super.initState();
+    _account = widget.initialAccount;
     _load();
   }
 
@@ -91,7 +97,7 @@ class _AccountDetailScreenState extends State<AccountDetailScreen> {
         title: const Text('Удаление счёта'),
         content: Text(
           'Вы действительно хотите удалить счёт «${_account!.name}»?\n\n'
-          'Удаление возможно только если по счёту нет транзакций.',
+          'Все связанные с ним операции также будут удалены.',
         ),
         actions: [
           TextButton(
@@ -186,17 +192,76 @@ class _AccountDetailScreenState extends State<AccountDetailScreen> {
     }
 
     if (_error != null && _account == null) {
+      final isNotFound = _error!.contains('No query results for model') ||
+          _error!.contains('404') ||
+          _error!.contains('не найден');
+
       return Scaffold(
-        appBar: AppBar(title: const Text('Счёт')),
+        appBar: AppBar(
+          title: const Text('Счёт'),
+          leading: IconButton(
+            icon: const Icon(PhosphorIconsRegular.caretLeft),
+            onPressed: () => context.pop(),
+          ),
+        ),
         body: Center(
           child: Padding(
             padding: const EdgeInsets.all(24),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Text(_error!, textAlign: TextAlign.center),
+                Icon(
+                  isNotFound
+                      ? PhosphorIconsRegular.warningCircle
+                      : PhosphorIconsRegular.wifiSlash,
+                  size: 56,
+                  color: isNotFound
+                      ? const Color(0xFFFF9500)
+                      : const Color(0xFFFF3B30),
+                ),
                 const SizedBox(height: 16),
-                FilledButton(onPressed: _load, child: const Text('Повторить')),
+                Text(
+                  isNotFound
+                      ? 'Счёт не найден на сервере.\nВозможно, он был удалён или база данных была обновлена.'
+                      : _error!.replaceAll('Exception: ', ''),
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+                ),
+                const SizedBox(height: 24),
+                if (isNotFound) ...[
+                  FilledButton.icon(
+                    icon: const Icon(PhosphorIconsRegular.trash, size: 18),
+                    label: const Text('Удалить из приложения'),
+                    style: FilledButton.styleFrom(
+                      backgroundColor: const Color(0xFFFF3B30),
+                      minimumSize: const Size(double.infinity, 46),
+                    ),
+                    onPressed: () async {
+                      await context
+                          .read<FinanceController>()
+                          .deleteAccount(widget.accountId);
+                      if (context.mounted) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(content: Text('Устаревший счёт удалён')),
+                        );
+                        context.pop();
+                      }
+                    },
+                  ),
+                  const SizedBox(height: 12),
+                  OutlinedButton(
+                    style: OutlinedButton.styleFrom(
+                      minimumSize: const Size(double.infinity, 46),
+                    ),
+                    onPressed: () => context.pop(),
+                    child: const Text('Вернуться назад'),
+                  ),
+                ] else ...[
+                  FilledButton(
+                    onPressed: _load,
+                    child: const Text('Повторить'),
+                  ),
+                ],
               ],
             ),
           ),

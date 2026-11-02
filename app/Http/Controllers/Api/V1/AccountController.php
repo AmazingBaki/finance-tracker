@@ -73,13 +73,13 @@ class AccountController extends Controller
     {
         $model = $this->findOwned($request, $account);
 
-        if ($model->transactions()->exists()) {
-            throw ValidationException::withMessages([
-                'account' => 'Нельзя удалить счёт, по которому есть операции. Вы можете заархивировать его.',
-            ]);
-        }
-
-        $model->forceDelete();
+        \Illuminate\Support\Facades\DB::transaction(function () use ($model) {
+            \App\Models\Transfer::where('from_account_id', $model->id)
+                ->orWhere('to_account_id', $model->id)
+                ->delete();
+            $model->transactions()->delete();
+            $model->forceDelete();
+        });
 
         return response()->noContent();
     }

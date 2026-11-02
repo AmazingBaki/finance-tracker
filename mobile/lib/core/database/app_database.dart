@@ -231,6 +231,16 @@ class AppDatabase {
     return Sqflite.firstIntValue(result) ?? 0;
   }
 
+  Future<void> retryFailedMutations() async {
+    final db = await database;
+    await db.rawUpdate("UPDATE sync_queue SET status = 'pending', attempts = 0 WHERE status = 'failed'");
+  }
+
+  Future<void> clearFailedMutations() async {
+    final db = await database;
+    await db.delete('sync_queue', where: "status = 'failed'");
+  }
+
   // -------------------------------------------------------------
   // METADATA OPERATIONS
   // -------------------------------------------------------------
@@ -402,6 +412,12 @@ class AppDatabase {
   Future<void> deleteLocalAccount(String id) async {
     final db = await database;
     await db.delete('local_accounts', where: 'id = ?', whereArgs: [id]);
+    await db.delete('local_transactions', where: 'account_id = ?', whereArgs: [id]);
+  }
+
+  Future<void> deleteLocalTransactionsForAccount(String accountId) async {
+    final db = await database;
+    await db.delete('local_transactions', where: 'account_id = ?', whereArgs: [accountId]);
   }
 
   Future<void> deleteLocalTransaction(String id) async {

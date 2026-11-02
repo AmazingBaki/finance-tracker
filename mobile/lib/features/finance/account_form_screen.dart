@@ -79,7 +79,7 @@ class _AccountFormScreenState extends State<AccountFormScreen> {
     final account = widget.account;
     _nameController = TextEditingController(text: account?.name ?? '');
     _balanceController = TextEditingController(
-      text: account != null ? _plainAmount(account.initialBalance) : '0',
+      text: account != null ? _plainAmount(account.currentBalance) : '0',
     );
     _type = account?.type ?? 'bank_card';
     _currencyId = account?.currency.id;
@@ -298,11 +298,17 @@ class _AccountFormScreenState extends State<AccountFormScreen> {
       final cleanBalance = balanceRaw.isEmpty ? '0' : balanceRaw;
 
       if (widget.isEditing) {
+        final targetCurrentBalance = double.tryParse(cleanBalance) ?? 0.0;
+        final netTransactions =
+            widget.account!.currentBalance - widget.account!.initialBalance;
+        final calculatedInitialBalance =
+            targetCurrentBalance - netTransactions;
+
         await controller.updateAccount(
           id: widget.account!.id,
           name: _nameController.text.trim(),
           type: _type,
-          initialBalance: cleanBalance,
+          initialBalance: _plainAmount(calculatedInitialBalance),
         );
       } else {
         Currency? selectedCurrency = _currencies
@@ -603,13 +609,26 @@ class _AccountFormScreenState extends State<AccountFormScreen> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            'Начальный остаток',
+                            widget.isEditing
+                                ? 'Текущий остаток'
+                                : 'Начальный остаток',
                             style: TextStyle(
                               fontSize: 13,
                               fontWeight: FontWeight.w600,
                               color: unselectedText,
                             ),
                           ),
+                          if (widget.isEditing &&
+                              widget.account!.transactionsCount > 0) ...[
+                            const SizedBox(height: 2),
+                            Text(
+                              'Начальный остаток при создании: ${_plainAmount(widget.account!.initialBalance)} ${widget.account!.currency.symbol}',
+                              style: TextStyle(
+                                fontSize: 11,
+                                color: unselectedText.withValues(alpha: 0.8),
+                              ),
+                            ),
+                          ],
                           const SizedBox(height: 6),
                           TextFormField(
                             controller: _balanceController,
@@ -619,6 +638,7 @@ class _AccountFormScreenState extends State<AccountFormScreen> {
                             ),
                             keyboardType: const TextInputType.numberWithOptions(
                               decimal: true,
+                              signed: true,
                             ),
                             decoration: InputDecoration(
                               hintText: '0',

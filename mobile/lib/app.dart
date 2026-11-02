@@ -233,8 +233,10 @@ class _FinanceTrackerAppState extends State<FinanceTrackerApp> {
       ),
       GoRoute(
         path: '/accounts/:id',
-        builder: (_, state) =>
-            AccountDetailScreen(accountId: state.pathParameters['id']!),
+        builder: (_, state) => AccountDetailScreen(
+          accountId: state.pathParameters['id']!,
+          initialAccount: state.extra as Account?,
+        ),
       ),
       GoRoute(
         path: '/transactions/new/:type',

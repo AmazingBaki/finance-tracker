@@ -59,10 +59,31 @@ class FinanceController extends ChangeNotifier {
     final localAccounts = localRows.map(_accountFromLocalRow).toList();
 
     if (remoteSuccess) {
-      // Merge remote accounts with local accounts so offline-created accounts are never lost
-      final accMap = {for (final a in localAccounts) a.id: a};
+      // Find accounts created offline that haven't been synced to server yet
+      final pendingQueue = await _database.getPendingSyncQueue();
+      final pendingAccountIds = pendingQueue
+          .where((item) => item['entity_type'] == 'account' && item['action'] == 'create')
+          .map((item) => item['entity_id'] as String)
+          .toSet();
+
+      final remoteIds = remoteAccounts.map((a) => a.id).toSet();
+
+      // Clean up local accounts that are not on the server AND not pending creation
+      for (final local in localAccounts) {
+        if (!remoteIds.contains(local.id) && !pendingAccountIds.contains(local.id)) {
+          await _database.deleteLocalAccount(local.id);
+        }
+      }
+
+      // Merge remote accounts with pending offline accounts
+      final accMap = <String, Account>{};
       for (final r in remoteAccounts) {
         accMap[r.id] = r;
+      }
+      for (final l in localAccounts) {
+        if (pendingAccountIds.contains(l.id)) {
+          accMap[l.id] = l;
+        }
       }
       accounts = accMap.values.toList();
 
@@ -357,12 +378,20 @@ class FinanceController extends ChangeNotifier {
   Future<void> deleteAccount(String id) async {
     accounts.removeWhere((item) => item.id == id);
     transactions.removeWhere((item) => item.account.id == id);
+    await _database.deleteLocalAccount(id);
+    await _database.deleteLocalTransactionsForAccount(id);
     notifyListeners();
 
     try {
       await _repository.deleteAccount(id);
       await loadDashboard();
     } on ApiException catch (error) {
+      if (error.statusCode == 404 ||
+          error.type == ApiErrorType.notFound ||
+          error.message.contains('No query results for model')) {
+        // Already gone on server
+        return;
+      }
       if (!error.isConnectionError) rethrow;
       await _syncController.recordOfflineAccountDelete(id);
       await _loadOfflineDashboard();
@@ -391,9 +420,30 @@ class FinanceController extends ChangeNotifier {
     try {
       return await _repository.getAccount(id);
     } on ApiException catch (error) {
+      final isNotFound = error.statusCode == 404 ||
+          error.type == ApiErrorType.notFound ||
+          error.message.contains('No query results for model');
+      if (isNotFound) {
+        await _database.deleteLocalAccount(id);
+        accounts.removeWhere((item) => item.id == id);
+        notifyListeners();
+        throw const ApiException(
+          'Счёт не найден на сервере (возможно, был удалён).',
+          statusCode: 404,
+          type: ApiErrorType.notFound,
+        );
+      }
       if (!error.isConnectionError) rethrow;
       if (accounts.isEmpty) await _loadOfflineDashboard();
-      return accounts.firstWhere((item) => item.id == id);
+      final local = accounts.where((item) => item.id == id).firstOrNull;
+      if (local != null) return local;
+      final localRows = await _database.getLocalAccounts();
+      final fromDb = localRows
+          .where((r) => r['id'] == id)
+          .map(_accountFromLocalRow)
+          .firstOrNull;
+      if (fromDb != null) return fromDb;
+      rethrow;
     }
   }
 
@@ -403,6 +453,11 @@ class FinanceController extends ChangeNotifier {
     try {
       return await _repository.getTransactions(accountId: accountId);
     } on ApiException catch (error) {
+      if (error.statusCode == 404 ||
+          error.type == ApiErrorType.notFound ||
+          error.message.contains('No query results for model')) {
+        return [];
+      }
       if (!error.isConnectionError) rethrow;
       return _readLocalTransactions(accountId: accountId);
     }

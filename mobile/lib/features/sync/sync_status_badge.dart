@@ -250,7 +250,7 @@ class SyncStatusBadge extends StatelessWidget {
                             : () async {
                                 final messenger = ScaffoldMessenger.of(context);
                                 Navigator.pop(context);
-                                final ok = await sync.synchronize();
+                                final ok = await sync.synchronize(forceFull: true);
                                 if (ok) {
                                   await finance.loadDashboard();
                                   messenger.showSnackBar(
@@ -283,6 +283,34 @@ class SyncStatusBadge extends StatelessWidget {
                         label: Text(
                           sync.isSyncing ? 'Загрузка...' : 'Обновить данные',
                           style: const TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                    ),
+                    if (sync.failedCount > 0) ...[
+                      const SizedBox(height: 8),
+                      Center(
+                        child: TextButton.icon(
+                          onPressed: () async {
+                            await sync.clearFailedQueue();
+                            await finance.loadDashboard();
+                            if (context.mounted) {
+                              Navigator.pop(context);
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                const SnackBar(content: Text('Ошибки очереди очищены')),
+                              );
+                            }
+                          },
+                          icon: const Icon(PhosphorIconsRegular.trash, size: 16),
+                          label: const Text('Очистить ошибки очереди'),
+                          style: TextButton.styleFrom(
+                            foregroundColor: const Color(0xFFEF4444),
+                          ),
+                        ),
+                      ),
+                    ],
                             fontSize: 16,
                             fontWeight: FontWeight.bold,
                           ),

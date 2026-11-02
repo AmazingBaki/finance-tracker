@@ -570,7 +570,7 @@ class _CustomDonutBudgetCardState extends State<CustomDonutBudgetCard> {
             child: Material(
               color: Colors.transparent,
               child: InkWell(
-                onTap: () => context.push('/accounts/${acc.id}'),
+                onTap: () => context.push('/accounts/${acc.id}', extra: acc),
                 borderRadius: BorderRadius.circular(16),
                 child: Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
@@ -620,7 +620,7 @@ class _CustomDonutBudgetCardState extends State<CustomDonutBudgetCard> {
                         ),
                         onSelected: (value) async {
                           if (value == 'open') {
-                            await context.push('/accounts/${acc.id}');
+                            await context.push('/accounts/${acc.id}', extra: acc);
                           } else if (value == 'edit') {
                             await context.push('/accounts/edit', extra: acc);
                           } else if (value == 'delete') {

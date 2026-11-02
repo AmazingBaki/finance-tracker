@@ -49,6 +49,10 @@ class SyncController extends ChangeNotifier {
     notifyListeners();
 
     try {
+      if (forceFull) {
+        await _db.retryFailedMutations();
+      }
+
       // 1. PUSH: Push pending offline mutations
       final pendingMutations = await _db.getPendingMutations();
       if (pendingMutations.isNotEmpty) {
@@ -60,11 +64,19 @@ class SyncController extends ChangeNotifier {
           if (item.isSuccess) {
             successfulIds.add(item.clientMutationId);
           } else {
-            failureMessages.add(item.message ?? 'Ошибка синхронизации');
-            await _db.markMutationFailed(
-              item.clientMutationId,
-              item.message ?? 'Ошибка синхронизации',
-            );
+            final msg = item.message ?? 'Ошибка синхронизации';
+            failureMessages.add(msg);
+            if (msg.contains('No query results for model') ||
+                msg.contains('not found') ||
+                msg.contains('404')) {
+              // Target entity was deleted on server, discard corrupt/orphan mutation
+              successfulIds.add(item.clientMutationId);
+            } else {
+              await _db.markMutationFailed(
+                item.clientMutationId,
+                msg,
+              );
+            }
           }
         }
 
@@ -119,6 +131,15 @@ class SyncController extends ChangeNotifier {
     } finally {
       _isAutoSyncing = false;
     }
+  }
+
+  Future<void> clearFailedQueue() async {
+    await _db.clearFailedMutations();
+    _failedCount = 0;
+    _pendingCount = await _db.getPendingQueueCount();
+    _status = _pendingCount > 0 ? SyncStatus.offline : SyncStatus.synced;
+    _lastError = null;
+    notifyListeners();
   }
 
   // -------------------------------------------------------------
