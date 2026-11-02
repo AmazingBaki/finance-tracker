@@ -60,7 +60,7 @@ class FinanceController extends ChangeNotifier {
 
     if (remoteSuccess) {
       // Find accounts created offline that haven't been synced to server yet
-      final pendingQueue = await _database.getPendingSyncQueue();
+      final pendingQueue = await _database.getPendingMutations();
       final pendingAccountIds = pendingQueue
           .where((item) => item['entity_type'] == 'account' && item['action'] == 'create')
           .map((item) => item['entity_id'] as String)
