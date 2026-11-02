@@ -9,9 +9,14 @@ import '../../core/theme/app_tokens.dart';
 import '../../core/widgets/app_feature_tip.dart';
 import '../auth/auth_controller.dart';
 import '../budgets/budgets_controller.dart';
+import '../debts/debts_controller.dart';
+import '../goals/goals_controller.dart';
+import '../loans/loans_controller.dart';
 import '../notifications/notifications_controller.dart';
 import '../reports/reports_controller.dart';
+import '../sync/sync_status_badge.dart';
 import 'widgets/custom_donut_budget_card.dart';
+import '../../models/finance_transaction.dart';
 import 'finance_controller.dart';
 import 'transaction_template.dart';
 
@@ -39,6 +44,9 @@ class _HomeScreenState extends State<HomeScreen> {
       context.read<NotificationsController>().load(),
       context.read<ReportsController>().loadReports(),
       context.read<BudgetsController>().loadBudgets(),
+      context.read<LoansController>().loadLoans(),
+      context.read<DebtsController>().loadDebts(),
+      context.read<GoalsController>().loadGoals(),
     ]);
   }
 
@@ -76,6 +84,9 @@ class _HomeScreenState extends State<HomeScreen> {
     final auth = context.watch<AuthController>();
     final finance = context.watch<FinanceController>();
     final reports = context.watch<ReportsController>();
+    final loansCtrl = context.watch<LoansController>();
+    final debtsCtrl = context.watch<DebtsController>();
+    final goalsCtrl = context.watch<GoalsController>();
 
     final user = auth.user;
     final baseSymbol = user?.baseCurrency?.symbol ?? 'сом';
@@ -125,6 +136,21 @@ class _HomeScreenState extends State<HomeScreen> {
           ],
         ),
         actions: [
+          Container(
+            margin: const EdgeInsets.only(right: 8),
+            decoration: BoxDecoration(
+              color: cardBg,
+              shape: BoxShape.circle,
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: 0.05),
+                  blurRadius: 8,
+                  offset: const Offset(0, 2),
+                ),
+              ],
+            ),
+            child: const SyncStatusBadge(),
+          ),
           Container(
             margin: const EdgeInsets.only(right: 8),
             decoration: BoxDecoration(
@@ -343,6 +369,34 @@ class _HomeScreenState extends State<HomeScreen> {
                   ),
                 ],
               ),
+            ),
+            const SizedBox(height: 16),
+
+            // Month-over-Month Comparison Card
+            _buildMonthComparisonCard(
+              context: context,
+              theme: theme,
+              isDark: isDark,
+              cardBg: cardBg,
+              baseSymbol: baseSymbol,
+              formatter: formatter,
+              reports: reports,
+              currentMonthExpense: monthExpense,
+              currentMonthIncome: monthIncome,
+            ),
+            const SizedBox(height: 16),
+
+            // Upcoming Payments Section (Loans, Debts, Goals)
+            _buildUpcomingPaymentsSection(
+              context: context,
+              theme: theme,
+              isDark: isDark,
+              cardBg: cardBg,
+              baseSymbol: baseSymbol,
+              formatter: formatter,
+              loansCtrl: loansCtrl,
+              debtsCtrl: debtsCtrl,
+              goalsCtrl: goalsCtrl,
             ),
             const SizedBox(height: 16),
 
@@ -671,6 +725,528 @@ class _HomeScreenState extends State<HomeScreen> {
       }
     }
   }
+
+  Widget _buildMonthComparisonCard({
+    required BuildContext context,
+    required ThemeData theme,
+    required bool isDark,
+    required Color cardBg,
+    required String baseSymbol,
+    required NumberFormat formatter,
+    required ReportsController reports,
+    required double currentMonthExpense,
+    required double currentMonthIncome,
+  }) {
+    final comparison = reports.comparison;
+    final curExpense = comparison?.current.expense ?? currentMonthExpense;
+    final prevExpense = comparison?.previous.expense ?? 0.0;
+    final expenseDiffPct = comparison?.expensePercentChange ??
+        (prevExpense > 0 ? ((curExpense - prevExpense) / prevExpense * 100) : 0.0);
+
+    final curIncome = comparison?.current.income ?? currentMonthIncome;
+    final prevIncome = comparison?.previous.income ?? 0.0;
+    final incomeDiffPct = comparison?.incomePercentChange ??
+        (prevIncome > 0 ? ((curIncome - prevIncome) / prevIncome * 100) : 0.0);
+
+    final curNet = curIncome - curExpense;
+    final prevNet = prevIncome - prevExpense;
+    final netDiff = curNet - prevNet;
+
+    final unselectedText = isDark ? const Color(0xFF94A3B8) : const Color(0xFF8E8E93);
+
+    return Container(
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        color: cardBg,
+        borderRadius: BorderRadius.circular(24),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.04),
+            blurRadius: 16,
+            offset: const Offset(0, 6),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Row(
+                children: [
+                  Container(
+                    padding: const EdgeInsets.all(8),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFF2563EB).withValues(alpha: 0.12),
+                      shape: BoxShape.circle,
+                    ),
+                    child: const Icon(
+                      PhosphorIconsRegular.chartLineUp,
+                      size: 18,
+                      color: Color(0xFF2563EB),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Text(
+                    'Сравнение с прошлым месяцем',
+                    style: TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w700,
+                      color: theme.textTheme.bodyLarge?.color,
+                    ),
+                  ),
+                ],
+              ),
+              GestureDetector(
+                onTap: () => context.push('/reports'),
+                child: Icon(
+                  PhosphorIconsRegular.caretRight,
+                  size: 18,
+                  color: unselectedText,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 16),
+          const Divider(height: 1),
+          const SizedBox(height: 16),
+          Row(
+            children: [
+              // 1. Расходы
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Расходы',
+                      style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: unselectedText),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      '${formatter.format(curExpense)} $baseSymbol',
+                      style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    const SizedBox(height: 4),
+                    Row(
+                      children: [
+                        Icon(
+                          expenseDiffPct <= 0 ? PhosphorIconsRegular.arrowDownRight : PhosphorIconsRegular.arrowUpRight,
+                          size: 12,
+                          color: expenseDiffPct <= 0 ? const Color(0xFF34C759) : const Color(0xFFFF3B30),
+                        ),
+                        const SizedBox(width: 2),
+                        Text(
+                          '${expenseDiffPct.abs().toStringAsFixed(0)}%',
+                          style: TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w700,
+                            color: expenseDiffPct <= 0 ? const Color(0xFF34C759) : const Color(0xFFFF3B30),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+              Container(width: 1, height: 44, color: isDark ? const Color(0xFF2C2C2E) : const Color(0xFFE5E5EA)),
+              const SizedBox(width: 12),
+              // 2. Доходы
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Доходы',
+                      style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: unselectedText),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      '${formatter.format(curIncome)} $baseSymbol',
+                      style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    const SizedBox(height: 4),
+                    Row(
+                      children: [
+                        Icon(
+                          incomeDiffPct >= 0 ? PhosphorIconsRegular.arrowUpRight : PhosphorIconsRegular.arrowDownRight,
+                          size: 12,
+                          color: incomeDiffPct >= 0 ? const Color(0xFF34C759) : const Color(0xFFFF3B30),
+                        ),
+                        const SizedBox(width: 2),
+                        Text(
+                          '${incomeDiffPct.abs().toStringAsFixed(0)}%',
+                          style: TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w700,
+                            color: incomeDiffPct >= 0 ? const Color(0xFF34C759) : const Color(0xFFFF3B30),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+              Container(width: 1, height: 44, color: isDark ? const Color(0xFF2C2C2E) : const Color(0xFFE5E5EA)),
+              const SizedBox(width: 12),
+              // 3. Свободный остаток
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Свободный остаток',
+                      style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: unselectedText),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      '${formatter.format(curNet)} $baseSymbol',
+                      style: TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w700,
+                        color: curNet >= 0 ? const Color(0xFF34C759) : const Color(0xFFFF3B30),
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    const SizedBox(height: 4),
+                    Row(
+                      children: [
+                        Icon(
+                          netDiff >= 0 ? PhosphorIconsRegular.trendUp : PhosphorIconsRegular.trendDown,
+                          size: 12,
+                          color: netDiff >= 0 ? const Color(0xFF34C759) : const Color(0xFFFF3B30),
+                        ),
+                        const SizedBox(width: 2),
+                        Expanded(
+                          child: Text(
+                            '${netDiff >= 0 ? '+' : ''}${formatter.format(netDiff)}',
+                            style: TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w700,
+                              color: netDiff >= 0 ? const Color(0xFF34C759) : const Color(0xFFFF3B30),
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildUpcomingPaymentsSection({
+    required BuildContext context,
+    required ThemeData theme,
+    required bool isDark,
+    required Color cardBg,
+    required String baseSymbol,
+    required NumberFormat formatter,
+    required LoansController loansCtrl,
+    required DebtsController debtsCtrl,
+    required GoalsController goalsCtrl,
+  }) {
+    final unselectedText = isDark ? const Color(0xFF94A3B8) : const Color(0xFF8E8E93);
+
+    final items = <_UpcomingPaymentItem>[];
+
+    // 1. Loans
+    for (final loan in loansCtrl.loans.where((l) => l.status == 'active' && l.remainingPrincipal > 0)) {
+      items.add(
+        _UpcomingPaymentItem(
+          category: 'Кредит',
+          title: loan.name,
+          subtitle: loan.bankName ?? 'Банк',
+          amountText: '${formatter.format(loan.monthlyPayment)} ${loan.currencySymbol}',
+          dateLabel: loan.nextPaymentDate != null ? 'до ${loan.nextPaymentDate}' : 'ежемесячно',
+          badgeText: loan.daysUntilNextPayment != null ? 'через ${loan.daysUntilNextPayment} дн.' : null,
+          color: const Color(0xFFE11D48),
+          icon: PhosphorIconsRegular.bank,
+          onTap: () => context.push('/loans/${loan.id}'),
+        ),
+      );
+    }
+
+    // 2. Debts (I owe)
+    for (final debt in debtsCtrl.debts.where((d) => !d.isSettled && d.type == 'i_owe')) {
+      final days = debt.daysUntilDue;
+      items.add(
+        _UpcomingPaymentItem(
+          category: 'Долг',
+          title: debt.personName,
+          subtitle: 'К возврату',
+          amountText: '${formatter.format(debt.remainingAmount)} ${debt.currency?.symbol ?? baseSymbol}',
+          dateLabel: debt.dueDate != null ? 'до ${DateFormat('dd.MM').format(debt.dueDate!)}' : 'без срока',
+          badgeText: days != null ? (days < 0 ? 'просрочено' : 'через $days дн.') : null,
+          color: const Color(0xFF8B5CF6),
+          icon: PhosphorIconsRegular.handshake,
+          onTap: () => context.push('/debts/${debt.id}'),
+        ),
+      );
+    }
+
+    // 3. Goals
+    for (final goal in goalsCtrl.goals.where((g) => g.status == 'active' && g.monthlyRequired > 0)) {
+      items.add(
+        _UpcomingPaymentItem(
+          category: 'Цель',
+          title: goal.name,
+          subtitle: 'Взнос за месяц',
+          amountText: '${formatter.format(goal.monthlyRequired)} ${goal.currency?.symbol ?? baseSymbol}',
+          dateLabel: 'до ${DateFormat('dd.MM.yyyy').format(goal.targetDate)}',
+          badgeText: goal.daysRemaining > 0 ? '${goal.daysRemaining} дн.' : null,
+          color: const Color(0xFF00A389),
+          icon: PhosphorIconsRegular.flag,
+          onTap: () => context.push('/investments'),
+        ),
+      );
+    }
+
+    if (items.isEmpty) {
+      return Container(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+        decoration: BoxDecoration(
+          color: cardBg,
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(
+            color: isDark ? const Color(0xFF2C2C2E) : const Color(0xFFE5E5EA),
+            width: 0.5,
+          ),
+        ),
+        child: Row(
+          children: [
+            Container(
+              padding: const EdgeInsets.all(8),
+              decoration: BoxDecoration(
+                color: const Color(0xFF10B981).withValues(alpha: 0.12),
+                shape: BoxShape.circle,
+              ),
+              child: const Icon(
+                PhosphorIconsRegular.checkCircle,
+                size: 18,
+                color: Color(0xFF10B981),
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text(
+                    'Ближайшие платежи',
+                    style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    'Все кредиты, долги и цели под контролем — обязательств нет.',
+                    style: TextStyle(fontSize: 12, color: unselectedText),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Row(
+              children: [
+                const Icon(PhosphorIconsRegular.calendarCheck, size: 20),
+                const SizedBox(width: 8),
+                const Text(
+                  'Ближайшие платежи',
+                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+                ),
+                const SizedBox(width: 8),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFE11D48).withValues(alpha: 0.12),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: Text(
+                    '${items.length}',
+                    style: const TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w800,
+                      color: Color(0xFFE11D48),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            GestureDetector(
+              onTap: () => context.push('/loans'),
+              child: Text(
+                'Все',
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                  color: theme.colorScheme.primary,
+                ),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 12),
+        SizedBox(
+          height: 122,
+          child: ListView.separated(
+            scrollDirection: Axis.horizontal,
+            physics: const BouncingScrollPhysics(),
+            itemCount: items.length,
+            separatorBuilder: (_, __) => const SizedBox(width: 12),
+            itemBuilder: (context, index) {
+              final item = items[index];
+              return InkWell(
+                borderRadius: BorderRadius.circular(20),
+                onTap: item.onTap,
+                child: Container(
+                  width: 220,
+                  padding: const EdgeInsets.all(14),
+                  decoration: BoxDecoration(
+                    color: cardBg,
+                    borderRadius: BorderRadius.circular(20),
+                    border: Border.all(
+                      color: isDark ? const Color(0xFF2C2C2E) : const Color(0xFFE5E5EA),
+                      width: 0.5,
+                    ),
+                    boxShadow: [
+                      BoxShadow(
+                        color: Colors.black.withValues(alpha: 0.03),
+                        blurRadius: 10,
+                        offset: const Offset(0, 4),
+                      ),
+                    ],
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                            decoration: BoxDecoration(
+                              color: item.color.withValues(alpha: 0.12),
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(item.icon, size: 12, color: item.color),
+                                const SizedBox(width: 4),
+                                Text(
+                                  item.category,
+                                  style: TextStyle(
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w700,
+                                    color: item.color,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          if (item.badgeText != null)
+                            Text(
+                              item.badgeText!,
+                              style: TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w600,
+                                color: unselectedText,
+                              ),
+                            ),
+                        ],
+                      ),
+                      Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            item.title,
+                            style: const TextStyle(
+                              fontSize: 14,
+                              fontWeight: FontWeight.w700,
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            item.amountText,
+                            style: TextStyle(
+                              fontSize: 15,
+                              fontWeight: FontWeight.w800,
+                              color: theme.textTheme.bodyLarge?.color,
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ],
+                      ),
+                      Text(
+                        item.dateLabel,
+                        style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w500,
+                          color: unselectedText,
+                        ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ],
+                  ),
+                ),
+              );
+            },
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _UpcomingPaymentItem {
+  final String category;
+  final String title;
+  final String subtitle;
+  final String amountText;
+  final String dateLabel;
+  final String? badgeText;
+  final Color color;
+  final IconData icon;
+  final VoidCallback onTap;
+
+  const _UpcomingPaymentItem({
+    required this.category,
+    required this.title,
+    required this.subtitle,
+    required this.amountText,
+    required this.dateLabel,
+    this.badgeText,
+    required this.color,
+    required this.icon,
+    required this.onTap,
+  });
 }
 
 String _plainTemplateAmount(double value) =>
@@ -749,6 +1325,71 @@ class _QuickActionButton extends StatelessWidget {
 }
 
 class _RecentTransactionsSection extends StatelessWidget {
+  const _RecentTransactionsSection();
+
+  Future<void> _deleteTransaction(
+    BuildContext context,
+    FinanceTransaction transaction,
+  ) async {
+    final isTransfer = transaction.isTransfer;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(isTransfer ? 'Отменить перевод?' : 'Удалить операцию?'),
+        content: Text(
+          isTransfer
+              ? 'Средства будут возвращены на исходный счёт.'
+              : 'Баланс счёта будет автоматически пересчитан.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: const Text('Отмена'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(ctx).pop(true),
+            style: FilledButton.styleFrom(
+              backgroundColor: const Color(0xFFFF3B30),
+            ),
+            child: Text(isTransfer ? 'Отменить перевод' : 'Удалить'),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed != true || !context.mounted) return;
+
+    try {
+      if (isTransfer) {
+        await context.read<FinanceController>().deleteTransfer(
+          transaction.transferId ?? transaction.transfer!.id,
+        );
+      } else {
+        await context.read<FinanceController>().deleteTransaction(
+          transaction.id,
+        );
+      }
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              isTransfer ? 'Перевод отменён' : 'Операция удалена',
+            ),
+          ),
+        );
+        context.read<FinanceController>().loadDashboard();
+      }
+    } catch (error) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(error.toString().replaceAll('Exception: ', '')),
+          ),
+        );
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final finance = context.watch<FinanceController>();
@@ -815,10 +1456,12 @@ class _RecentTransactionsSection extends StatelessWidget {
             clipBehavior: Clip.antiAlias,
             child: ListTile(
               onTap: () async {
-                if (!tx.isTransfer) {
+                if (tx.isTransfer) {
+                  await context.push('/transfers/edit', extra: tx);
+                } else {
                   await context.push('/transactions/edit', extra: tx);
-                  finance.loadDashboard();
                 }
+                if (context.mounted) finance.loadDashboard();
               },
               leading: Container(
                 padding: const EdgeInsets.all(10),
@@ -844,13 +1487,47 @@ class _RecentTransactionsSection extends StatelessWidget {
                 overflow: TextOverflow.ellipsis,
                 style: const TextStyle(color: Color(0xFF8E8E93), fontSize: 13),
               ),
-              trailing: Text(
-                '${isTransfer ? '' : (isIncome ? '+' : '-')}${formatter.format(tx.amount)} ${tx.account.currency.symbol}',
-                style: TextStyle(
-                  fontWeight: FontWeight.w800,
-                  fontSize: 16,
-                  color: color,
-                ),
+              trailing: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    '${isTransfer ? '' : (isIncome ? '+' : '-')}${formatter.format(tx.amount)} ${tx.account.currency.symbol}',
+                    style: TextStyle(
+                      fontWeight: FontWeight.w800,
+                      fontSize: 16,
+                      color: color,
+                    ),
+                  ),
+                  PopupMenuButton<String>(
+                    icon: const Icon(
+                      PhosphorIconsRegular.dotsThreeVertical,
+                      size: 20,
+                      color: Color(0xFF8E8E93),
+                    ),
+                    onSelected: (value) async {
+                      if (value == 'edit') {
+                        if (tx.isTransfer) {
+                          await context.push('/transfers/edit', extra: tx);
+                        } else {
+                          await context.push('/transactions/edit', extra: tx);
+                        }
+                        if (context.mounted) finance.loadDashboard();
+                      } else if (value == 'delete') {
+                        _deleteTransaction(context, tx);
+                      }
+                    },
+                    itemBuilder: (_) => const [
+                      PopupMenuItem(value: 'edit', child: Text('Изменить')),
+                      PopupMenuItem(
+                        value: 'delete',
+                        child: Text(
+                          'Удалить',
+                          style: TextStyle(color: Color(0xFFFF3B30)),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
               ),
             ),
           );

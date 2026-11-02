@@ -7,7 +7,7 @@ abstract final class ApiConfig {
 
   static String? _runtimeCustomUrl;
 
-  static const String productionUrl = 'https://api.myfinance.app/v1';
+  static const String serverUrl = 'http://finance.01sh.ru/api/v1';
   static const String androidEmulatorUrl = 'http://10.0.2.2:8081/api/v1';
   static const String localhostUrl = 'http://127.0.0.1:8081/api/v1';
 
@@ -39,10 +39,6 @@ abstract final class ApiConfig {
 
     if (_configuredUrl.isNotEmpty) return _configuredUrl;
 
-    if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
-      return androidEmulatorUrl;
-    }
-
-    return localhostUrl;
+    return serverUrl;
   }
 }

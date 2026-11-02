@@ -24,6 +24,9 @@ class FinanceController extends ChangeNotifier {
   List<Account> accounts = [];
   List<FinanceTransaction> transactions = [];
   bool isLoading = false;
+  bool isLoadingMore = false;
+  bool hasMoreTransactions = true;
+  int _transactionPage = 1;
   bool isOfflineData = false;
   String? errorMessage;
 
@@ -195,23 +198,49 @@ class FinanceController extends ChangeNotifier {
     String? accountId,
     DateTime? from,
     DateTime? to,
+    String? search,
+    bool isRefresh = true,
   }) async {
-    isLoading = true;
-    errorMessage = null;
-    notifyListeners();
+    if (isRefresh) {
+      _transactionPage = 1;
+      hasMoreTransactions = true;
+      isLoading = true;
+      errorMessage = null;
+      notifyListeners();
+    } else {
+      if (!hasMoreTransactions || isLoadingMore) return;
+      isLoadingMore = true;
+      notifyListeners();
+    }
+
     try {
-      transactions = await _repository.getTransactions(
+      final items = await _repository.getTransactions(
         type: type,
         accountId: accountId,
         from: from,
         to: to,
+        search: search,
+        page: _transactionPage,
+        perPage: 30,
       );
+      if (items.length < 30) {
+        hasMoreTransactions = false;
+      }
+      if (isRefresh) {
+        transactions = items;
+      } else {
+        transactions = [...transactions, ...items];
+      }
+      _transactionPage++;
       isOfflineData = false;
     } catch (error) {
-      await _loadOfflineTransactions(accountId: accountId);
-      isOfflineData = true;
+      if (isRefresh) {
+        await _loadOfflineTransactions(accountId: accountId);
+        isOfflineData = true;
+      }
     } finally {
       isLoading = false;
+      isLoadingMore = false;
       notifyListeners();
     }
   }
@@ -326,6 +355,10 @@ class FinanceController extends ChangeNotifier {
   }
 
   Future<void> deleteAccount(String id) async {
+    accounts.removeWhere((item) => item.id == id);
+    transactions.removeWhere((item) => item.account.id == id);
+    notifyListeners();
+
     try {
       await _repository.deleteAccount(id);
       await loadDashboard();
@@ -375,7 +408,7 @@ class FinanceController extends ChangeNotifier {
     }
   }
 
-  Future<void> saveTransaction({
+  Future<String> saveTransaction({
     String? transactionId,
     required String accountId,
     required String type,
@@ -385,9 +418,10 @@ class FinanceController extends ChangeNotifier {
     String? description,
     String? exchangeRate,
   }) async {
+    final id = transactionId ?? const Uuid().v4();
     try {
       await _repository.saveTransaction(
-        transactionId: transactionId,
+        transactionId: id,
         accountId: accountId,
         categoryId: categoryId,
         type: type,
@@ -397,9 +431,9 @@ class FinanceController extends ChangeNotifier {
         exchangeRate: exchangeRate,
       );
       await loadDashboard();
+      return id;
     } on ApiException catch (error) {
       if (!error.isConnectionError) rethrow;
-      final id = transactionId ?? const Uuid().v4();
       final current = transactions.where((item) => item.id == id).firstOrNull;
       final payload = <String, dynamic>{
         'id': id,
@@ -425,19 +459,7 @@ class FinanceController extends ChangeNotifier {
       await _loadOfflineDashboard();
       isOfflineData = true;
       notifyListeners();
-    }
-  }
-
-  Future<void> deleteTransaction(String id) async {
-    try {
-      await _repository.deleteTransaction(id);
-      await loadDashboard();
-    } on ApiException catch (error) {
-      if (!error.isConnectionError) rethrow;
-      await _syncController.recordOfflineTransactionDelete(id);
-      await _loadOfflineDashboard();
-      isOfflineData = true;
-      notifyListeners();
+      return id;
     }
   }
 
@@ -453,8 +475,24 @@ class FinanceController extends ChangeNotifier {
     );
   }
 
-  Future<void> deleteTransactionAttachment(String attachmentId) {
-    return _repository.deleteTransactionAttachment(attachmentId);
+  Future<void> deleteTransactionAttachment(String id) {
+    return _repository.deleteTransactionAttachment(id);
+  }
+
+  Future<void> deleteTransaction(String id) async {
+    transactions.removeWhere((item) => item.id == id);
+    notifyListeners();
+
+    try {
+      await _repository.deleteTransaction(id);
+      await loadDashboard();
+    } on ApiException catch (error) {
+      if (!error.isConnectionError) rethrow;
+      await _syncController.recordOfflineTransactionDelete(id);
+      await _loadOfflineDashboard();
+      isOfflineData = true;
+      notifyListeners();
+    }
   }
 
   Future<void> createTransfer({
@@ -498,6 +536,8 @@ class FinanceController extends ChangeNotifier {
   }
 
   Future<void> deleteTransfer(String id) async {
+    transactions.removeWhere((item) => item.transferId == id || item.transfer?.id == id);
+    notifyListeners();
     await _repository.deleteTransfer(id);
     await loadDashboard();
   }

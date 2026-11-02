@@ -56,7 +56,7 @@ class ImportsController extends ChangeNotifier {
         final file = files.first;
         _selectedFilePath = file.path;
         _selectedFileName = file.name;
-        _selectedFileSize = file.lengthSync() ?? await file.length();
+        _selectedFileSize = file.lengthSync();
         _errorMessage = null;
         _preview = null;
         _lastResult = null;
