@@ -44,6 +44,7 @@ Route::prefix('v1')->group(function () {
         Route::delete('auth/delete-account', [AuthController::class, 'deleteAccount']);
         Route::patch('accounts/{account}/archive', [AccountController::class, 'archive']);
         Route::patch('accounts/{account}/unarchive', [AccountController::class, 'unarchive']);
+        Route::post('accounts/{account}/migrate-and-delete', [AccountController::class, 'migrateAndDelete']);
         Route::apiResource('accounts', AccountController::class);
         Route::apiResource('categories', CategoryController::class)->except('show');
         Route::apiResource('transactions', TransactionController::class);

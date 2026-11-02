@@ -12,6 +12,7 @@ import '../../../models/report_models.dart';
 import '../../budgets/budgets_controller.dart';
 import '../../reports/reports_controller.dart';
 import '../finance_controller.dart';
+import 'account_deletion_sheet.dart';
 
 class CustomDonutBudgetCard extends StatefulWidget {
   const CustomDonutBudgetCard({
@@ -406,46 +407,7 @@ class _CustomDonutBudgetCardState extends State<CustomDonutBudgetCard> {
   }
 
   Future<void> _confirmDeleteAccount(BuildContext context, Account acc) async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Удаление счёта'),
-        content: Text(
-          'Вы действительно хотите удалить счёт «${acc.name}»?\n\n'
-          'Все связанные с ним операции также будут удалены.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(false),
-            child: const Text('Отмена'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(ctx).pop(true),
-            style: FilledButton.styleFrom(
-              backgroundColor: const Color(0xFFFF3B30),
-            ),
-            child: const Text('Удалить'),
-          ),
-        ],
-      ),
-    );
-
-    if (confirmed != true || !context.mounted) return;
-
-    try {
-      await context.read<FinanceController>().deleteAccount(acc.id);
-      if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Счёт успешно удалён')),
-        );
-      }
-    } catch (e) {
-      if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(e.toString().replaceAll('Exception: ', ''))),
-        );
-      }
-    }
+    await showAccountDeletionFlow(context, acc);
   }
 
   Widget _buildAccountsSection(

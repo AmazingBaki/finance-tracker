@@ -375,7 +375,7 @@ class FinanceController extends ChangeNotifier {
     }
   }
 
-  Future<void> deleteAccount(String id) async {
+  Future<void> deleteAccount(String id, {bool cascade = true}) async {
     accounts.removeWhere((item) => item.id == id);
     transactions.removeWhere((item) => item.account.id == id);
     await _database.deleteLocalAccount(id);
@@ -383,7 +383,7 @@ class FinanceController extends ChangeNotifier {
     notifyListeners();
 
     try {
-      await _repository.deleteAccount(id);
+      await _repository.deleteAccount(id, cascade: cascade);
       await loadDashboard();
     } on ApiException catch (error) {
       if (error.statusCode == 404 ||
@@ -397,6 +397,26 @@ class FinanceController extends ChangeNotifier {
       await _loadOfflineDashboard();
       isOfflineData = true;
       notifyListeners();
+    }
+  }
+
+  Future<void> migrateAndDeleteAccount({
+    required String sourceAccountId,
+    required String targetAccountId,
+  }) async {
+    accounts.removeWhere((item) => item.id == sourceAccountId);
+    await _database.deleteLocalAccount(sourceAccountId);
+    notifyListeners();
+
+    try {
+      await _repository.migrateAccountTransactions(
+        sourceAccountId: sourceAccountId,
+        targetAccountId: targetAccountId,
+      );
+      await loadDashboard();
+    } on ApiException catch (error) {
+      if (!error.isConnectionError) rethrow;
+      await deleteAccount(sourceAccountId, cascade: true);
     }
   }
 

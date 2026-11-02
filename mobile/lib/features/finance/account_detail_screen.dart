@@ -7,6 +7,7 @@ import 'package:provider/provider.dart';
 import '../../models/account.dart';
 import '../../models/finance_transaction.dart';
 import 'finance_controller.dart';
+import 'widgets/account_deletion_sheet.dart';
 
 class AccountDetailScreen extends StatefulWidget {
   const AccountDetailScreen({
@@ -90,63 +91,9 @@ class _AccountDetailScreenState extends State<AccountDetailScreen> {
 
   Future<void> _confirmDelete() async {
     if (_account == null) return;
-
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Удаление счёта'),
-        content: Text(
-          'Вы действительно хотите удалить счёт «${_account!.name}»?\n\n'
-          'Все связанные с ним операции также будут удалены.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(false),
-            child: const Text('Отмена'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(ctx).pop(true),
-            style: FilledButton.styleFrom(
-              backgroundColor: const Color(0xFFFF3B30),
-            ),
-            child: const Text('Удалить'),
-          ),
-        ],
-      ),
-    );
-
-    if (confirmed != true || !mounted) return;
-
-    try {
-      await context.read<FinanceController>().deleteAccount(_account!.id);
-      if (mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(const SnackBar(content: Text('Счёт успешно удалён')));
-        context.pop();
-      }
-    } catch (e) {
-      if (!mounted) return;
-      showDialog<void>(
-        context: context,
-        builder: (ctx) => AlertDialog(
-          title: const Text('Нельзя удалить счёт'),
-          content: Text(e.toString().replaceAll('Exception: ', '')),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(ctx).pop(),
-              child: const Text('Понятно'),
-            ),
-            if (!_account!.isArchived)
-              FilledButton(
-                onPressed: () {
-                  Navigator.of(ctx).pop();
-                  _toggleArchive();
-                },
-                child: const Text('В архив'),
-              ),
-          ],
-        ),
-      );
+    final deleted = await showAccountDeletionFlow(context, _account!);
+    if (deleted && mounted) {
+      context.pop();
     }
   }
 

@@ -73,6 +73,73 @@ class AccountController extends Controller
     {
         $model = $this->findOwned($request, $account);
 
+        // Scenario 1: Migrate transactions to another account and delete source
+        $targetAccountId = $request->input('target_account_id');
+        if ($targetAccountId) {
+            $targetAccount = Account::where('user_id', $request->user()->id)
+                ->where('id', '!=', $model->id)
+                ->findOrFail($targetAccountId);
+
+            \Illuminate\Support\Facades\DB::transaction(function () use ($model, $targetAccount) {
+                // Delete internal transfers between model and targetAccount
+                $internalTransfers = \App\Models\Transfer::where(function ($q) use ($model, $targetAccount) {
+                    $q->where('from_account_id', $model->id)->where('to_account_id', $targetAccount->id);
+                })->orWhere(function ($q) use ($model, $targetAccount) {
+                    $q->where('from_account_id', $targetAccount->id)->where('to_account_id', $model->id);
+                })->get();
+
+                foreach ($internalTransfers as $it) {
+                    \App\Models\Transaction::where('transfer_id', $it->id)->forceDelete();
+                    $it->delete();
+                }
+
+                // Re-point other external transfers
+                \App\Models\Transfer::where('from_account_id', $model->id)
+                    ->update(['from_account_id' => $targetAccount->id]);
+                \App\Models\Transfer::where('to_account_id', $model->id)
+                    ->update(['to_account_id' => $targetAccount->id]);
+
+                // Move all transactions to target account
+                \App\Models\Transaction::withTrashed()
+                    ->where('account_id', $model->id)
+                    ->update([
+                        'account_id' => $targetAccount->id,
+                        'currency_id' => $targetAccount->currency_id,
+                    ]);
+
+                // Move other entities referencing source account to target account
+                \App\Models\GoalContribution::where('account_id', $model->id)->update(['account_id' => $targetAccount->id]);
+                \App\Models\DebtPayment::where('account_id', $model->id)->update(['account_id' => $targetAccount->id]);
+                \App\Models\LoanPayment::where('account_id', $model->id)->update(['account_id' => $targetAccount->id]);
+                \App\Models\Loan::where('account_id', $model->id)->update(['account_id' => $targetAccount->id]);
+                \App\Models\Investment::where('account_id', $model->id)->update(['account_id' => $targetAccount->id]);
+                \App\Models\StatementImport::where('account_id', $model->id)->update(['account_id' => $targetAccount->id]);
+
+                // Recalculate target account balance
+                $targetAccount->recalculateBalance();
+
+                // Delete source account
+                $model->forceDelete();
+            });
+
+            return response()->noContent();
+        }
+
+        // Scenario 2: Archive instead of deletion
+        if ($request->input('action') === 'archive') {
+            $model->update(['is_archived' => true]);
+            return response()->noContent();
+        }
+
+        // Scenario 3: Prevent accidental deletion if account has transactions and neither cascade nor force was explicitly passed
+        $hasTransactions = $model->transactions()->exists();
+        if ($hasTransactions && ! $request->boolean('cascade') && ! $request->boolean('force')) {
+            throw ValidationException::withMessages([
+                'account' => 'Нельзя удалить счёт, содержащий историю операций. Выберите архивирование, перенос операций или подтвердите полное удаление.',
+            ]);
+        }
+
+        // Scenario 4: Clean cascading deletion (either no transactions, or user explicitly requested cascade delete)
         \Illuminate\Support\Facades\DB::transaction(function () use ($model) {
             // 1. Find all transfer IDs involving this account
             $transferIds = \App\Models\Transfer::query()
@@ -127,6 +194,15 @@ class AccountController extends Controller
         });
 
         return response()->noContent();
+    }
+
+    public function migrateAndDelete(Request $request, string $account): Response
+    {
+        $request->validate([
+            'target_account_id' => ['required', 'string', 'exists:accounts,id'],
+        ]);
+
+        return $this->destroy($request, $account);
     }
 
     public function archive(Request $request, string $account): AccountResource

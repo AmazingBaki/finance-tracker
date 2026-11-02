@@ -412,10 +412,38 @@ class FinanceRepository {
     }
   }
 
-  Future<void> deleteAccount(String id) async {
+  Future<void> deleteAccount(
+    String id, {
+    bool cascade = false,
+    String? targetAccountId,
+  }) async {
     try {
-      await _apiClient.dio.delete<void>('/accounts/$id');
+      final queryParams = <String, dynamic>{};
+      if (cascade) queryParams['cascade'] = '1';
+      if (targetAccountId != null) {
+        queryParams['target_account_id'] = targetAccountId;
+      }
+
+      await _apiClient.dio.delete<void>(
+        '/accounts/$id',
+        queryParameters: queryParams.isNotEmpty ? queryParams : null,
+      );
       await _database.deleteLocalAccount(id).catchError((_) {});
+    } on DioException catch (error) {
+      throw ApiException.fromDio(error);
+    }
+  }
+
+  Future<void> migrateAccountTransactions({
+    required String sourceAccountId,
+    required String targetAccountId,
+  }) async {
+    try {
+      await _apiClient.dio.post<void>(
+        '/accounts/$sourceAccountId/migrate-and-delete',
+        data: {'target_account_id': targetAccountId},
+      );
+      await _database.deleteLocalAccount(sourceAccountId).catchError((_) {});
     } on DioException catch (error) {
       throw ApiException.fromDio(error);
     }
