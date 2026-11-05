@@ -9,8 +9,14 @@ class TransactionResource extends JsonResource
 {
     public function toArray(Request $request): array
     {
+        if (is_null($this->resource)) {
+            return [];
+        }
+
         return [
             'id' => $this->id,
+            'account_id' => $this->account_id,
+            'category_id' => $this->category_id,
             'type' => $this->type,
             'amount' => $this->amount,
             'amount_in_base_currency' => $this->amount_in_base_currency,
@@ -19,11 +25,11 @@ class TransactionResource extends JsonResource
             'merchant' => $this->merchant,
             'description' => $this->description,
             'transfer_id' => $this->transfer_id,
-            'transfer' => new TransferResource($this->whenLoaded('transfer')),
-            'account' => new AccountResource($this->whenLoaded('account')),
-            'category' => new CategoryResource($this->whenLoaded('category')),
+            'transfer' => $this->transfer ? new TransferResource($this->transfer) : null,
+            'account' => $this->account ? new AccountResource($this->account) : null,
+            'category' => $this->category ? new CategoryResource($this->category) : null,
             'attachments' => TransactionAttachmentResource::collection(
-                $this->whenLoaded('attachments'),
+                $this->whenLoaded('attachments') ?? [],
             ),
             'created_at' => $this->created_at,
             'updated_at' => $this->updated_at,

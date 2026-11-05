@@ -205,7 +205,7 @@ class AppDatabase {
     final db = await database;
     await db.rawUpdate(
       '''
-      UPDATE sync_queue 
+      UPDATE sync_queue
       SET attempts = attempts + 1, status = 'failed', error_message = ?
       WHERE client_mutation_id = ?
     ''',
@@ -233,7 +233,9 @@ class AppDatabase {
 
   Future<void> retryFailedMutations() async {
     final db = await database;
-    await db.rawUpdate("UPDATE sync_queue SET status = 'pending', attempts = 0 WHERE status = 'failed'");
+    await db.rawUpdate(
+      "UPDATE sync_queue SET status = 'pending', attempts = 0 WHERE status = 'failed'",
+    );
   }
 
   Future<void> clearFailedMutations() async {
@@ -333,11 +335,24 @@ class AppDatabase {
           whereArgs: [tx['id']],
         );
       } else {
+        final accountData = tx['account'];
+        final categoryData = tx['category'];
+        final accountId = tx['account_id']?.toString() ??
+            (accountData is Map ? accountData['id']?.toString() : null);
+        if (accountId == null || accountId.isEmpty) {
+          // Never insert a record with null account_id into local_transactions
+          continue;
+        }
+        final categoryId = tx['category_id']?.toString() ??
+            (categoryData is Map ? categoryData['id']?.toString() : null);
+        final categoryName = tx['category_name']?.toString() ??
+            (categoryData is Map ? categoryData['name']?.toString() : null);
+
         batch.insert('local_transactions', {
           'id': tx['id'],
-          'account_id': tx['account_id'],
-          'category_id': tx['category_id'],
-          'category_name': tx['category_name'],
+          'account_id': accountId,
+          'category_id': categoryId,
+          'category_name': categoryName,
           'type': tx['type'],
           'amount': _asDouble(tx['amount']),
           'exchange_rate': _asNullableDouble(tx['exchange_rate']),
@@ -372,8 +387,11 @@ class AppDatabase {
     if (accountId != null) {
       return await db.query(
         'local_transactions',
-        where: 'account_id = ?',
-        whereArgs: [accountId],
+        // Transfers are stored as two transaction rows, each with its own
+        // account_id. Case-insensitive match ensures UUID casing differences
+        // never result in missing transactions.
+        where: 'LOWER(account_id) = ?',
+        whereArgs: [accountId.toLowerCase()],
         orderBy: 'transaction_date DESC, created_at DESC',
       );
     }
@@ -412,12 +430,20 @@ class AppDatabase {
   Future<void> deleteLocalAccount(String id) async {
     final db = await database;
     await db.delete('local_accounts', where: 'id = ?', whereArgs: [id]);
-    await db.delete('local_transactions', where: 'account_id = ?', whereArgs: [id]);
+    await db.delete(
+      'local_transactions',
+      where: 'account_id = ?',
+      whereArgs: [id],
+    );
   }
 
   Future<void> deleteLocalTransactionsForAccount(String accountId) async {
     final db = await database;
-    await db.delete('local_transactions', where: 'account_id = ?', whereArgs: [accountId]);
+    await db.delete(
+      'local_transactions',
+      where: 'account_id = ?',
+      whereArgs: [accountId],
+    );
   }
 
   Future<void> deleteLocalTransaction(String id) async {

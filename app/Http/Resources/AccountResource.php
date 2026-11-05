@@ -10,6 +10,10 @@ class AccountResource extends JsonResource
 {
     public function toArray(Request $request): array
     {
+        if (is_null($this->resource)) {
+            return [];
+        }
+
         $user = $request->user();
         $baseCurrencyId = $user?->base_currency_id;
         $balanceInBase = (float) $this->current_balance;

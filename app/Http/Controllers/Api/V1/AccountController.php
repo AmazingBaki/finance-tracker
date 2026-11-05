@@ -9,6 +9,7 @@ use App\Models\Account;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use Illuminate\Http\Response;
+use Illuminate\Database\QueryException;
 use Illuminate\Validation\ValidationException;
 
 class AccountController extends Controller
@@ -80,7 +81,8 @@ class AccountController extends Controller
                 ->where('id', '!=', $model->id)
                 ->findOrFail($targetAccountId);
 
-            \Illuminate\Support\Facades\DB::transaction(function () use ($model, $targetAccount) {
+            try {
+                \Illuminate\Support\Facades\DB::transaction(function () use ($model, $targetAccount) {
                 // Delete internal transfers between model and targetAccount
                 $internalTransfers = \App\Models\Transfer::where(function ($q) use ($model, $targetAccount) {
                     $q->where('from_account_id', $model->id)->where('to_account_id', $targetAccount->id);
@@ -120,7 +122,12 @@ class AccountController extends Controller
 
                 // Delete source account
                 $model->forceDelete();
-            });
+                });
+            } catch (QueryException) {
+                throw ValidationException::withMessages([
+                    'account' => 'Не удалось перенести операции: счёт связан с данными, которые нельзя перенести автоматически. Сначала архивируйте счёт или выберите полное удаление.',
+                ]);
+            }
 
             return response()->noContent();
         }
@@ -140,7 +147,8 @@ class AccountController extends Controller
         }
 
         // Scenario 4: Clean cascading deletion (either no transactions, or user explicitly requested cascade delete)
-        \Illuminate\Support\Facades\DB::transaction(function () use ($model) {
+        try {
+            \Illuminate\Support\Facades\DB::transaction(function () use ($model) {
             // 1. Find all transfer IDs involving this account
             $transferIds = \App\Models\Transfer::query()
                 ->where('from_account_id', $model->id)
@@ -191,7 +199,12 @@ class AccountController extends Controller
 
             // 5. Force delete the account
             $model->forceDelete();
-        });
+            });
+        } catch (QueryException) {
+            throw ValidationException::withMessages([
+                'account' => 'Счёт нельзя удалить из-за связанных данных. Выберите архивирование — история операций сохранится.',
+            ]);
+        }
 
         return response()->noContent();
     }

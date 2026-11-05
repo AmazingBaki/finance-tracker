@@ -17,6 +17,9 @@ class StoreTransactionRequest extends FormRequest
         $creating = $this->isMethod('post');
 
         return [
+            // The mobile client supplies a UUID so an online create and an
+            // offline queued create refer to the same transaction.
+            'id' => ['sometimes', 'nullable', 'uuid'],
             'account_id' => [$creating ? 'required' : 'sometimes', 'uuid'],
             'category_id' => ['nullable', 'uuid'],
             'type' => [$creating ? 'required' : 'sometimes', Rule::in(['income', 'expense'])],

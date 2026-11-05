@@ -156,48 +156,70 @@ class FinanceTransaction {
     return category?.name ?? (type == 'income' ? 'Доход' : 'Расход');
   }
 
-  factory FinanceTransaction.fromJson(Map<String, dynamic> json) =>
-      FinanceTransaction(
-        id: json['id'] as String,
-        type: json['type'] as String,
-        amount: double.parse(json['amount'].toString()),
-        transactionDate: DateTime.parse(json['transaction_date'] as String),
-        account: json['account'] is Map<String, dynamic>
-            ? Account.fromJson(json['account'] as Map<String, dynamic>)
-            : Account(
-                id: json['account_id']?.toString() ?? '',
-                name: 'Основной счёт',
-                type: 'bank_account',
-                initialBalance: 0,
-                currentBalance: 0,
-                currency: const Currency(
-                  id: '',
-                  code: 'KGS',
-                  name: 'Сом',
-                  symbol: 'сом',
-                ),
-                isArchived: false,
+  factory FinanceTransaction.fromJson(Map<String, dynamic> json) {
+    final accountMap = json['account'] is Map<String, dynamic>
+        ? json['account'] as Map<String, dynamic>
+        : (json['account'] is Map
+            ? Map<String, dynamic>.from(json['account'] as Map)
+            : null);
+    final accountId = json['account_id']?.toString() ??
+        accountMap?['id']?.toString() ??
+        '';
+
+    final categoryMap = json['category'] is Map<String, dynamic>
+        ? json['category'] as Map<String, dynamic>
+        : (json['category'] is Map
+            ? Map<String, dynamic>.from(json['category'] as Map)
+            : null);
+
+    return FinanceTransaction(
+      id: json['id'] as String,
+      type: json['type'] as String,
+      amount: double.parse(json['amount'].toString()),
+      transactionDate: DateTime.parse(json['transaction_date'] as String),
+      account: accountMap != null
+          ? Account.fromJson(accountMap)
+          : Account(
+              id: accountId,
+              name: 'Основной счёт',
+              type: 'bank_account',
+              initialBalance: 0,
+              currentBalance: 0,
+              currency: const Currency(
+                id: '',
+                code: 'KGS',
+                name: 'Сом',
+                symbol: 'сом',
               ),
-        category: json['category'] is Map<String, dynamic>
-            ? Category.fromJson(json['category'] as Map<String, dynamic>)
-            : null,
-        description: json['description'] as String?,
-        transferId: json['transfer_id'] as String?,
-        transfer: json['transfer'] is Map<String, dynamic>
-            ? TransferInfo.fromJson(json['transfer'] as Map<String, dynamic>)
-            : null,
-        exchangeRate: json['exchange_rate'] == null
-            ? null
-            : double.tryParse(json['exchange_rate'].toString()),
-        amountInBaseCurrency: json['amount_in_base_currency'] == null
-            ? null
-            : double.tryParse(json['amount_in_base_currency'].toString()),
-        attachments: (json['attachments'] as List<dynamic>? ?? const [])
-            .map(
-              (item) => TransactionAttachment.fromJson(
-                Map<String, dynamic>.from(item as Map),
-              ),
-            )
-            .toList(),
-      );
+              isArchived: false,
+            ),
+      category: categoryMap != null
+          ? Category.fromJson(categoryMap)
+          : (json['category_id'] != null
+              ? Category(
+                  id: json['category_id'].toString(),
+                  name: json['category_name']?.toString() ?? '',
+                  type: json['type'] as String? ?? 'expense',
+                )
+              : null),
+      description: json['description'] as String?,
+      transferId: json['transfer_id'] as String?,
+      transfer: json['transfer'] is Map<String, dynamic>
+          ? TransferInfo.fromJson(json['transfer'] as Map<String, dynamic>)
+          : null,
+      exchangeRate: json['exchange_rate'] == null
+          ? null
+          : double.tryParse(json['exchange_rate'].toString()),
+      amountInBaseCurrency: json['amount_in_base_currency'] == null
+          ? null
+          : double.tryParse(json['amount_in_base_currency'].toString()),
+      attachments: (json['attachments'] as List<dynamic>? ?? const [])
+          .map(
+            (item) => TransactionAttachment.fromJson(
+              Map<String, dynamic>.from(item as Map),
+            ),
+          )
+          .toList(),
+    );
+  }
 }

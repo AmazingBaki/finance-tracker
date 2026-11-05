@@ -71,11 +71,22 @@ class SyncController extends ChangeNotifier {
                 msg.contains('404')) {
               // Target entity was deleted on server, discard corrupt/orphan mutation
               successfulIds.add(item.clientMutationId);
-            } else {
-              await _db.markMutationFailed(
-                item.clientMutationId,
-                msg,
+              final originalMutation = pendingMutations.firstWhere(
+                (mutation) =>
+                    mutation['client_mutation_id'] == item.clientMutationId,
+                orElse: () => const <String, dynamic>{},
               );
+              final orphanEntityId =
+                  item.entityId ?? originalMutation['entity_id'] as String?;
+              if (originalMutation['entity_type'] == 'transaction' &&
+                  orphanEntityId != null) {
+                // Also remove the optimistic local row and reverse its local
+                // balance. Otherwise a rejected operation remains visible in
+                // the balance while being absent from server history.
+                await _db.deleteLocalTransaction(orphanEntityId);
+              }
+            } else {
+              await _db.markMutationFailed(item.clientMutationId, msg);
             }
           }
         }

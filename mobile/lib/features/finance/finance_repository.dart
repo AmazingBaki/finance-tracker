@@ -273,6 +273,61 @@ class FinanceRepository {
         }
       } catch (_) {}
 
+      // Merge local transactions from SQLite that are pending or newly created
+      try {
+        final existingIds = txList.map((t) => t.id.toLowerCase()).toSet();
+        final localRows = await _database.getLocalTransactions(accountId: accountId);
+        final accountRows = await _database.getLocalAccounts();
+        final accountsById = {
+          for (final row in accountRows) row['id'].toString().toLowerCase(): row,
+        };
+
+        for (final row in localRows) {
+          final id = row['id'].toString();
+          if (!existingIds.contains(id.toLowerCase())) {
+            final txType = row['type'] as String? ?? 'expense';
+            final catName = row['category_name'] as String?;
+            final catId = row['category_id'] as String?;
+            final rowAccountId = row['account_id']?.toString().toLowerCase();
+            final accountRow = accountsById[rowAccountId];
+
+            txList.add(
+              FinanceTransaction(
+                id: id,
+                type: txType,
+                amount: (row['amount'] as num?)?.toDouble() ?? 0.0,
+                transactionDate:
+                    DateTime.tryParse(row['transaction_date']?.toString() ?? '') ??
+                    DateTime.now(),
+                account: Account(
+                  id: row['account_id']?.toString() ?? accountId ?? '',
+                  name: accountRow?['name']?.toString() ?? 'Счёт',
+                  type: accountRow?['type']?.toString() ?? 'bank_card',
+                  currency: Currency(
+                    id: accountRow?['currency_id']?.toString() ?? '',
+                    code: accountRow?['currency_code']?.toString() ?? 'KGS',
+                    name: accountRow?['currency_code']?.toString() ?? 'KGS',
+                    symbol: accountRow?['currency_symbol']?.toString() ?? 'сом',
+                  ),
+                  initialBalance: 0,
+                  currentBalance: 0,
+                  isArchived: false,
+                ),
+                category: catId != null
+                    ? Category(id: catId, name: catName ?? '', type: txType)
+                    : null,
+                description: row['description'] as String?,
+                transferId: row['transfer_id'] as String?,
+                exchangeRate: (row['exchange_rate'] as num?)?.toDouble(),
+                amountInBaseCurrency: (row['amount_in_base_currency'] as num?)?.toDouble(),
+                isPendingSync: true,
+              ),
+            );
+          }
+        }
+        txList.sort((a, b) => b.transactionDate.compareTo(a.transactionDate));
+      } catch (_) {}
+
       return txList
           .map((t) => t.copyWith(isPendingSync: pendingIds.contains(t.id)))
           .toList();
@@ -460,15 +515,21 @@ class FinanceRepository {
 
   Future<void> saveTransaction({
     String? transactionId,
+    String? clientTransactionId,
     required String accountId,
     required String type,
     String? categoryId,
+    String? categoryName,
     required String amount,
     required DateTime date,
     String? description,
     String? exchangeRate,
   }) async {
-    final clientTxId = transactionId ?? const Uuid().v4();
+    // Keep the client id for offline storage, but use transactionId only to
+    // decide whether this is an update. A newly-created transaction may have
+    // a client UUID, but it must still be sent to POST /transactions.
+    final clientTxId =
+        clientTransactionId ?? transactionId ?? const Uuid().v4();
     final parsedAmount = double.tryParse(amount) ?? 0.0;
     final parsedRate = exchangeRate != null && exchangeRate.isNotEmpty
         ? double.tryParse(exchangeRate)
@@ -480,6 +541,7 @@ class FinanceRepository {
         id: clientTxId,
         accountId: accountId,
         categoryId: categoryId,
+        categoryName: categoryName,
         type: type,
         amount: parsedAmount,
         transactionDate: date.toIso8601String(),
@@ -531,10 +593,23 @@ class FinanceRepository {
       if (transactionId == null) {
         await _apiClient.dio.post<void>('/transactions', data: data);
       } else {
-        await _apiClient.dio.put<void>(
-          '/transactions/$transactionId',
-          data: data,
-        );
+        try {
+          final putData = Map<String, dynamic>.from(data)..remove('id');
+          await _apiClient.dio.put<void>(
+            '/transactions/$transactionId',
+            data: putData,
+          );
+        } on DioException catch (putError) {
+          final isNotFound = putError.response?.statusCode == 404 ||
+              putError.response?.data.toString().contains('No query results for model') == true;
+          if (isNotFound) {
+            // Transaction does not exist on server (e.g. wiped or offline-created).
+            // Fallback to POST to create it on server!
+            await _apiClient.dio.post<void>('/transactions', data: data);
+          } else {
+            rethrow;
+          }
+        }
       }
 
       // If server accepted, clean up the mutation from sync queue
@@ -546,6 +621,16 @@ class FinanceRepository {
       final apiError = ApiException.fromDio(error);
       if (apiError.isConnectionError) {
         return; // Handled offline!
+      }
+
+      // The local-first write must not survive a rejected server request.
+      // Otherwise the account balance is changed locally while the operation
+      // is absent from the server/history.
+      if (transactionId == null) {
+        await _database.deleteLocalTransaction(clientTxId).catchError((_) {});
+        if (mutationId != null) {
+          await _database.removeMutations([mutationId]).catchError((_) {});
+        }
       }
       throw apiError;
     }

@@ -151,10 +151,14 @@ class _FinanceTrackerAppState extends State<FinanceTrackerApp> {
       GoRoute(path: '/welcome', builder: (_, _) => const WelcomeScreen()),
       GoRoute(path: '/login', builder: (_, _) => const LoginScreen()),
       GoRoute(path: '/register', builder: (_, _) => const RegisterScreen()),
-      GoRoute(path: '/forgot-password', builder: (_, _) => const ForgotPasswordScreen()),
+      GoRoute(
+        path: '/forgot-password',
+        builder: (_, _) => const ForgotPasswordScreen(),
+      ),
       GoRoute(
         path: '/reset-password',
-        builder: (_, state) => ResetPasswordScreen(email: state.extra as String? ?? ''),
+        builder: (_, state) =>
+            ResetPasswordScreen(email: state.extra as String? ?? ''),
       ),
       StatefulShellRoute.indexedStack(
         builder: (context, state, navigationShell) {
@@ -240,12 +244,14 @@ class _FinanceTrackerAppState extends State<FinanceTrackerApp> {
       ),
       GoRoute(
         path: '/transactions/new/:type',
-        builder: (_, state) => TransactionFormScreen(
-          type: state.pathParameters['type'] ?? 'expense',
-          template: state.extra is TransactionTemplate
-              ? state.extra as TransactionTemplate
-              : null,
-        ),
+        builder: (_, state) {
+          final extra = state.extra;
+          return TransactionFormScreen(
+            type: state.pathParameters['type'] ?? 'expense',
+            template: extra is TransactionTemplate ? extra : null,
+            initialAccountId: extra is String ? extra : null,
+          );
+        },
       ),
       GoRoute(
         path: '/transactions/edit',
@@ -255,7 +261,9 @@ class _FinanceTrackerAppState extends State<FinanceTrackerApp> {
       ),
       GoRoute(
         path: '/transfers/new',
-        builder: (_, _) => const TransferFormScreen(),
+        builder: (_, state) => TransferFormScreen(
+          initialFromAccountId: state.extra is String ? state.extra as String : null,
+        ),
       ),
       GoRoute(
         path: '/transfers/edit',

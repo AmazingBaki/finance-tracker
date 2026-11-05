@@ -14,6 +14,10 @@ class TransactionAttachmentResource extends JsonResource
      */
     public function toArray(Request $request): array
     {
+        if (is_null($this->resource)) {
+            return [];
+        }
+
         return [
             'id' => $this->resource->id,
             'original_name' => $this->resource->original_name,

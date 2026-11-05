@@ -9,6 +9,10 @@ class TransferResource extends JsonResource
 {
     public function toArray(Request $request): array
     {
+        if (is_null($this->resource)) {
+            return [];
+        }
+
         return [
             'id' => $this->id,
             'from_account_id' => $this->from_account_id,
@@ -18,8 +22,8 @@ class TransferResource extends JsonResource
             'exchange_rate' => $this->exchange_rate,
             'transaction_date' => $this->transaction_date,
             'description' => $this->description,
-            'from_account' => new AccountResource($this->whenLoaded('fromAccount')),
-            'to_account' => new AccountResource($this->whenLoaded('toAccount')),
+            'from_account' => $this->fromAccount ? new AccountResource($this->fromAccount) : null,
+            'to_account' => $this->toAccount ? new AccountResource($this->toAccount) : null,
             'created_at' => $this->created_at,
             'updated_at' => $this->updated_at,
         ];

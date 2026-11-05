@@ -62,7 +62,10 @@ class FinanceController extends ChangeNotifier {
       // Find accounts created offline that haven't been synced to server yet
       final pendingQueue = await _database.getPendingMutations();
       final pendingAccountIds = pendingQueue
-          .where((item) => item['entity_type'] == 'account' && item['action'] == 'create')
+          .where(
+            (item) =>
+                item['entity_type'] == 'account' && item['action'] == 'create',
+          )
           .map((item) => item['entity_id'] as String)
           .toSet();
 
@@ -70,7 +73,8 @@ class FinanceController extends ChangeNotifier {
 
       // Clean up local accounts that are not on the server AND not pending creation
       for (final local in localAccounts) {
-        if (!remoteIds.contains(local.id) && !pendingAccountIds.contains(local.id)) {
+        if (!remoteIds.contains(local.id) &&
+            !pendingAccountIds.contains(local.id)) {
           await _database.deleteLocalAccount(local.id);
         }
       }
@@ -392,7 +396,13 @@ class FinanceController extends ChangeNotifier {
         // Already gone on server
         return;
       }
-      if (!error.isConnectionError) rethrow;
+      if (!error.isConnectionError) {
+        // The optimistic removal must be rolled back when the server rejects
+        // the delete, otherwise the account disappears from the UI while it
+        // still exists on the server.
+        await loadDashboard();
+        rethrow;
+      }
       await _syncController.recordOfflineAccountDelete(id);
       await _loadOfflineDashboard();
       isOfflineData = true;
@@ -415,7 +425,10 @@ class FinanceController extends ChangeNotifier {
       );
       await loadDashboard();
     } on ApiException catch (error) {
-      if (!error.isConnectionError) rethrow;
+      if (!error.isConnectionError) {
+        await loadDashboard();
+        rethrow;
+      }
       await deleteAccount(sourceAccountId, cascade: true);
     }
   }
@@ -440,7 +453,8 @@ class FinanceController extends ChangeNotifier {
     try {
       return await _repository.getAccount(id);
     } on ApiException catch (error) {
-      final isNotFound = error.statusCode == 404 ||
+      final isNotFound =
+          error.statusCode == 404 ||
           error.type == ApiErrorType.notFound ||
           error.message.contains('No query results for model');
       if (isNotFound) {
@@ -471,16 +485,25 @@ class FinanceController extends ChangeNotifier {
     String accountId,
   ) async {
     try {
-      return await _repository.getTransactions(accountId: accountId);
-    } on ApiException catch (error) {
-      if (error.statusCode == 404 ||
-          error.type == ApiErrorType.notFound ||
-          error.message.contains('No query results for model')) {
-        return [];
+      return await _repository.getTransactions(
+        accountId: accountId,
+        fetchAllPages: true,
+      );
+    } on ApiException {
+      // Offline-first: if remote request fails (network, 500, 404, timeout),
+      // return local cached transactions from SQLite if available.
+      final local = await _readLocalTransactions(accountId: accountId);
+      if (local.isNotEmpty) {
+        return local;
       }
-      if (!error.isConnectionError) rethrow;
-      return _readLocalTransactions(accountId: accountId);
+      rethrow;
     }
+  }
+
+  Future<List<FinanceTransaction>> getLocalTransactions({
+    String? accountId,
+  }) async {
+    return _readLocalTransactions(accountId: accountId);
   }
 
   Future<String> saveTransaction({
@@ -488,6 +511,7 @@ class FinanceController extends ChangeNotifier {
     required String accountId,
     required String type,
     String? categoryId,
+    String? categoryName,
     required String amount,
     required DateTime date,
     String? description,
@@ -496,9 +520,11 @@ class FinanceController extends ChangeNotifier {
     final id = transactionId ?? const Uuid().v4();
     try {
       await _repository.saveTransaction(
-        transactionId: id,
+        transactionId: transactionId,
+        clientTransactionId: id,
         accountId: accountId,
         categoryId: categoryId,
+        categoryName: categoryName,
         type: type,
         amount: amount,
         date: date,
@@ -514,7 +540,7 @@ class FinanceController extends ChangeNotifier {
         'id': id,
         'account_id': accountId,
         'category_id': categoryId,
-        'category_name': current?.category?.name,
+        'category_name': categoryName ?? current?.category?.name,
         'type': type,
         'amount': amount,
         'exchange_rate': exchangeRate,
@@ -611,7 +637,9 @@ class FinanceController extends ChangeNotifier {
   }
 
   Future<void> deleteTransfer(String id) async {
-    transactions.removeWhere((item) => item.transferId == id || item.transfer?.id == id);
+    transactions.removeWhere(
+      (item) => item.transferId == id || item.transfer?.id == id,
+    );
     notifyListeners();
     await _repository.deleteTransfer(id);
     await loadDashboard();

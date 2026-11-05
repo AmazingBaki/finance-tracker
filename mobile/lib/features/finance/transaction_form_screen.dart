@@ -1,3 +1,4 @@
+import 'package:file_picker/file_picker.dart';
 import 'package:phosphor_icons/phosphor_icons.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
@@ -8,6 +9,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../../models/account.dart';
 import '../../models/category.dart';
 import '../../models/finance_transaction.dart';
+import '../../core/api/api_exception.dart';
 import '../auth/auth_controller.dart';
 import '../categories/category_constants.dart';
 import '../categories/category_form_sheet.dart';
@@ -20,11 +22,13 @@ class TransactionFormScreen extends StatefulWidget {
     this.transaction,
     this.type = 'expense',
     this.template,
+    this.initialAccountId,
   });
 
   final FinanceTransaction? transaction;
   final String type;
   final TransactionTemplate? template;
+  final String? initialAccountId;
 
   @override
   State<TransactionFormScreen> createState() => _TransactionFormScreenState();
@@ -47,6 +51,10 @@ class _TransactionFormScreenState extends State<TransactionFormScreen> {
   bool _showExchangeRate = false;
   List<Category> _categories = [];
   List<Category> _recentCategories = [];
+
+  final List<PlatformFile> _newFiles = [];
+  List<TransactionAttachment> _existingAttachments = [];
+  final List<String> _deletedAttachmentIds = [];
 
   bool get _isEditing => widget.transaction != null;
   bool get _isIncome => _type == 'income';
@@ -79,6 +87,7 @@ class _TransactionFormScreenState extends State<TransactionFormScreen> {
         _exchangeRateController.text = tx.exchangeRate!.toString();
         _showExchangeRate = true;
       }
+      _existingAttachments = List.from(tx.attachments);
     } else {
       final tpl = widget.template;
       if (tpl != null) {
@@ -87,6 +96,8 @@ class _TransactionFormScreenState extends State<TransactionFormScreen> {
         _descriptionController.text = tpl.description ?? '';
         _accountId = tpl.accountId;
         _categoryId = tpl.categoryId;
+      } else {
+        _accountId = widget.initialAccountId;
       }
     }
 
@@ -610,9 +621,14 @@ class _TransactionFormScreenState extends State<TransactionFormScreen> {
 
   Future<void> _submit() async {
     if (!_formKey.currentState!.validate()) return;
-    if (_accountId == null) {
+
+    final finance = context.read<FinanceController>();
+    final activeAccounts = finance.accounts.where((a) => !a.isArchived).toList();
+    final validAccount = activeAccounts.where((a) => a.id == _accountId).firstOrNull;
+
+    if (_accountId == null || validAccount == null) {
       ScaffoldMessenger.of(context)
-          .showSnackBar(const SnackBar(content: Text('Выберите счёт')));
+          .showSnackBar(const SnackBar(content: Text('Выберите действующий счёт')));
       return;
     }
 
@@ -625,13 +641,17 @@ class _TransactionFormScreenState extends State<TransactionFormScreen> {
       _transactionTime.minute,
     );
 
-    final finance = context.read<FinanceController>();
+    final selectedCategory = _categories
+        .where((c) => c.id == _categoryId)
+        .firstOrNull;
+
     try {
-      await finance.saveTransaction(
+      final txId = await finance.saveTransaction(
         transactionId: widget.transaction?.id,
         accountId: _accountId!,
         type: _type,
         categoryId: _categoryId,
+        categoryName: selectedCategory?.name,
         amount: _amountController.text.replaceAll(',', '.').trim(),
         date: dt,
         description: _descriptionController.text.trim().isNotEmpty
@@ -643,6 +663,26 @@ class _TransactionFormScreenState extends State<TransactionFormScreen> {
             : null,
       );
       await _rememberCategory();
+
+      // Process deleted attachments
+      for (final id in _deletedAttachmentIds) {
+        try {
+          await finance.deleteTransactionAttachment(id);
+        } catch (_) {}
+      }
+
+      // Upload newly added files
+      for (final file in _newFiles) {
+        if (file.path != null) {
+          try {
+            await finance.uploadTransactionAttachment(
+              transactionId: txId,
+              filePath: file.path!,
+              fileName: file.name,
+            );
+          } catch (_) {}
+        }
+      }
 
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -657,8 +697,72 @@ class _TransactionFormScreenState extends State<TransactionFormScreen> {
       }
     } catch (e) {
       if (mounted) {
+        String msg = e is ApiException ? e.message : e.toString();
+        if (msg.contains('App\\Models\\Account') || msg.contains('query results')) {
+          msg = 'Выбранный счёт не найден на сервере. Пожалуйста, выберите другой счёт.';
+        }
         ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text('Ошибка сохранения: $e')));
+            .showSnackBar(SnackBar(content: Text('Ошибка сохранения: $msg')));
+      }
+    } finally {
+      if (mounted) setState(() => _isSaving = false);
+    }
+  }
+
+  Future<void> _deleteTransaction() async {
+    final tx = widget.transaction;
+    if (tx == null) return;
+    final isTransfer = tx.isTransfer;
+
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(isTransfer ? 'Отменить перевод?' : 'Удалить операцию?'),
+        content: Text(
+          isTransfer
+              ? 'Средства будут возвращены на исходный счёт.'
+              : 'Баланс счёта будет автоматически пересчитан.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: const Text('Отмена'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(ctx).pop(true),
+            style: FilledButton.styleFrom(
+              backgroundColor: const Color(0xFFFF3B30),
+            ),
+            child: Text(isTransfer ? 'Отменить перевод' : 'Удалить'),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed != true || !mounted) return;
+
+    setState(() => _isSaving = true);
+    try {
+      final finance = context.read<FinanceController>();
+      if (isTransfer) {
+        await finance.deleteTransfer(tx.transferId!);
+      } else {
+        await finance.deleteTransaction(tx.id);
+      }
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Операция успешно удалена'),
+            backgroundColor: Color(0xFF00A389),
+          ),
+        );
+        context.pop('deleted');
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Ошибка удаления: $e')),
+        );
       }
     } finally {
       if (mounted) setState(() => _isSaving = false);
@@ -684,6 +788,237 @@ class _TransactionFormScreenState extends State<TransactionFormScreen> {
     }
   }
 
+  Future<void> _pickAttachments() async {
+    try {
+      final files = await FilePicker.pickFiles(
+        type: FileType.any,
+      );
+      if (files.isNotEmpty && mounted) {
+        setState(() {
+          _newFiles.addAll(files);
+        });
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Не удалось выбрать файл: $e')),
+        );
+      }
+    }
+  }
+
+  String _formatFileSize(int bytes) {
+    if (bytes <= 0) return '0 B';
+    if (bytes < 1024) return '$bytes B';
+    if (bytes < 1024 * 1024) {
+      return '${(bytes / 1024).toStringAsFixed(1)} KB';
+    }
+    return '${(bytes / (1024 * 1024)).toStringAsFixed(1)} MB';
+  }
+
+  IconData _fileIcon(String name) {
+    final lower = name.toLowerCase();
+    if (lower.endsWith('.png') || lower.endsWith('.jpg') || lower.endsWith('.jpeg') || lower.endsWith('.webp') || lower.endsWith('.heic')) {
+      return PhosphorIconsRegular.image;
+    }
+    if (lower.endsWith('.pdf')) {
+      return PhosphorIconsRegular.filePdf;
+    }
+    if (lower.endsWith('.xlsx') || lower.endsWith('.xls') || lower.endsWith('.csv')) {
+      return PhosphorIconsRegular.fileText;
+    }
+    return PhosphorIconsRegular.receipt;
+  }
+
+  Widget _buildAttachmentsSection(ThemeData theme, bool isDark, Color unselectedText) {
+    final hasAttachments = _existingAttachments.isNotEmpty || _newFiles.isNotEmpty;
+
+    return Container(
+      decoration: BoxDecoration(
+        color: theme.cardColor,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(
+          color: isDark ? const Color(0xFF2C2C2E) : const Color(0xFFE5E5EA),
+          width: 0.5,
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 12, 12, 8),
+            child: Row(
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(8),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF8B5CF6).withValues(alpha: 0.12),
+                    shape: BoxShape.circle,
+                  ),
+                  child: const Icon(
+                    PhosphorIconsRegular.paperclip,
+                    color: Color(0xFF8B5CF6),
+                    size: 18,
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Text(
+                    'Чеки и вложения',
+                    style: TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w600,
+                      color: theme.textTheme.bodyLarge?.color,
+                    ),
+                  ),
+                ),
+                TextButton.icon(
+                  onPressed: _pickAttachments,
+                  icon: const Icon(PhosphorIconsRegular.plus, size: 16),
+                  label: const Text('Добавить'),
+                  style: TextButton.styleFrom(
+                    visualDensity: VisualDensity.compact,
+                    foregroundColor: const Color(0xFF8B5CF6),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          if (!hasAttachments)
+            InkWell(
+              borderRadius: const BorderRadius.vertical(bottom: Radius.circular(20)),
+              onTap: _pickAttachments,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+                child: Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.symmetric(vertical: 16),
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(
+                      color: isDark ? const Color(0xFF3A3A3C) : const Color(0xFFD1D1D6),
+                      style: BorderStyle.solid,
+                      width: 1,
+                    ),
+                    color: isDark ? const Color(0xFF1C1C1E) : const Color(0xFFF9F9FB),
+                  ),
+                  child: Column(
+                    children: [
+                      Icon(PhosphorIconsRegular.receipt, size: 28, color: unselectedText),
+                      const SizedBox(height: 6),
+                      Text(
+                        'Прикрепить чек или файл (фото, PDF, сканы)',
+                        style: TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w500,
+                          color: unselectedText,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            )
+          else ...[
+            const Divider(height: 1, indent: 16, endIndent: 16),
+            ListView(
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              padding: const EdgeInsets.symmetric(vertical: 4),
+              children: [
+                ..._existingAttachments.asMap().entries.map((entry) {
+                  final index = entry.key;
+                  final att = entry.value;
+                  return ListTile(
+                    dense: true,
+                    leading: Container(
+                      padding: const EdgeInsets.all(8),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFF00A389).withValues(alpha: 0.1),
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: Icon(_fileIcon(att.originalName), size: 18, color: const Color(0xFF00A389)),
+                    ),
+                    title: Text(
+                      att.originalName,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w500),
+                    ),
+                    subtitle: Text(
+                      _formatFileSize(att.size),
+                      style: TextStyle(fontSize: 12, color: unselectedText),
+                    ),
+                    trailing: IconButton(
+                      icon: const Icon(PhosphorIconsRegular.trash, color: Colors.redAccent, size: 20),
+                      onPressed: () {
+                        setState(() {
+                          _deletedAttachmentIds.add(att.id);
+                          _existingAttachments.removeAt(index);
+                        });
+                      },
+                    ),
+                  );
+                }),
+                ..._newFiles.asMap().entries.map((entry) {
+                  final index = entry.key;
+                  final file = entry.value;
+                  return ListTile(
+                    dense: true,
+                    leading: Container(
+                      padding: const EdgeInsets.all(8),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFF2563EB).withValues(alpha: 0.1),
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: Icon(_fileIcon(file.name), size: 18, color: const Color(0xFF2563EB)),
+                    ),
+                    title: Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            file.name,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w500),
+                          ),
+                        ),
+                        Container(
+                          margin: const EdgeInsets.only(left: 6),
+                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFF2563EB).withValues(alpha: 0.12),
+                            borderRadius: BorderRadius.circular(6),
+                          ),
+                          child: const Text(
+                            'Новый',
+                            style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: Color(0xFF2563EB)),
+                          ),
+                        ),
+                      ],
+                    ),
+                    subtitle: Text(
+                      _formatFileSize(file.lengthSync() ?? 0),
+                      style: TextStyle(fontSize: 12, color: unselectedText),
+                    ),
+                    trailing: IconButton(
+                      icon: Icon(PhosphorIconsRegular.xCircle, color: unselectedText, size: 20),
+                      onPressed: () {
+                        setState(() {
+                          _newFiles.removeAt(index);
+                        });
+                      },
+                    ),
+                  );
+                }),
+              ],
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -697,9 +1032,18 @@ class _TransactionFormScreenState extends State<TransactionFormScreen> {
     final activeAccounts = finance.accounts
         .where((a) => !a.isArchived)
         .toList();
+
+    if (activeAccounts.isNotEmpty) {
+      final hasValidAccount = activeAccounts.any((a) => a.id == _accountId);
+      if (!hasValidAccount) {
+        _accountId = activeAccounts.first.id;
+      }
+    }
+
     final selectedAccount = activeAccounts
         .where((a) => a.id == _accountId)
         .firstOrNull;
+
     final selectedCategory = _categories
         .where((c) => c.id == _categoryId)
         .firstOrNull;
@@ -722,6 +1066,15 @@ class _TransactionFormScreenState extends State<TransactionFormScreen> {
               icon: const Icon(PhosphorIconsRegular.bookmarkSimple),
               tooltip: 'Сохранить шаблон',
               onPressed: _saveAsTemplate,
+            ),
+          if (_isEditing)
+            IconButton(
+              icon: const Icon(
+                PhosphorIconsRegular.trash,
+                color: Color(0xFFFF3B30),
+              ),
+              tooltip: 'Удалить операцию',
+              onPressed: _isSaving ? null : _deleteTransaction,
             ),
         ],
       ),
@@ -882,8 +1235,9 @@ class _TransactionFormScreenState extends State<TransactionFormScreen> {
                               final parsed = double.tryParse(
                                 val?.replaceAll(',', '.').trim() ?? '',
                               );
-                              if (parsed == null || parsed <= 0)
+                              if (parsed == null || parsed <= 0) {
                                 return 'Введите сумму';
+                              }
                               return null;
                             },
                           ),
@@ -974,6 +1328,7 @@ class _TransactionFormScreenState extends State<TransactionFormScreen> {
                         ],
                       ),
                     ),
+
                     const SizedBox(height: 16),
 
                     // Grouped Settings Card
@@ -1017,7 +1372,88 @@ class _TransactionFormScreenState extends State<TransactionFormScreen> {
                             value: selectedCategory?.name ?? 'Выбрать',
                             onTap: _showCategorySelector,
                           ),
-                          const Divider(height: 1, indent: 56),
+                          if (_categories.isNotEmpty) ...[
+                            const Divider(height: 1, indent: 56),
+                            Padding(
+                              padding: const EdgeInsets.symmetric(vertical: 12),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Padding(
+                                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                                    child: Text(
+                                      'Быстрый выбор',
+                                      style: TextStyle(
+                                        fontSize: 13,
+                                        fontWeight: FontWeight.w600,
+                                        color: unselectedText,
+                                      ),
+                                    ),
+                                  ),
+                                  const SizedBox(height: 12),
+                                  SizedBox(
+                                    height: 80,
+                                    child: Builder(
+                                      builder: (context) {
+                                        final quickCategories = {..._recentCategories, ..._categories}.toList();
+                                        return ListView.builder(
+                                          padding: const EdgeInsets.symmetric(horizontal: 12),
+                                          scrollDirection: Axis.horizontal,
+                                          itemCount: quickCategories.length,
+                                          itemBuilder: (context, index) {
+                                            final cat = quickCategories[index];
+                                        final isSelected = cat.id == _categoryId;
+                                        final catColor = parseCategoryColor(cat.color, activeColor);
+                                        final catIcon = getCategoryIconData(cat.icon, _type);
+
+                                        return GestureDetector(
+                                          onTap: () {
+                                            setState(() => _categoryId = cat.id);
+                                          },
+                                          child: Container(
+                                            width: 72,
+                                            margin: const EdgeInsets.symmetric(horizontal: 4),
+                                            child: Column(
+                                              children: [
+                                                Container(
+                                                  width: 50,
+                                                  height: 50,
+                                                  decoration: BoxDecoration(
+                                                    color: isSelected ? catColor : (isDark ? const Color(0xFF2C2C2E) : const Color(0xFFF2F2F7)),
+                                                    shape: BoxShape.circle,
+                                                  ),
+                                                  child: Icon(
+                                                    catIcon,
+                                                    color: isSelected ? Colors.white : catColor,
+                                                    size: 24,
+                                                  ),
+                                                ),
+                                                const SizedBox(height: 6),
+                                                Text(
+                                                  cat.name,
+                                                  style: TextStyle(
+                                                    fontSize: 11,
+                                                    fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
+                                                    color: isSelected ? (isDark ? Colors.white : Colors.black87) : unselectedText,
+                                                  ),
+                                                  textAlign: TextAlign.center,
+                                                  maxLines: 1,
+                                                  overflow: TextOverflow.ellipsis,
+                                                ),
+                                              ],
+                                            ),
+                                          ),
+                                        );
+                                      },
+                                    );
+                                  },
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                      const Divider(height: 1, indent: 16, endIndent: 16),
                           _SettingsRow(
                             icon: PhosphorIconsRegular.calendar,
                             iconColor: const Color(0xFF2563EB),
@@ -1057,6 +1493,9 @@ class _TransactionFormScreenState extends State<TransactionFormScreen> {
                         ],
                       ),
                     ),
+
+                    const SizedBox(height: 16),
+                    _buildAttachmentsSection(theme, isDark, unselectedText),
 
                     if (_recentCategories.isNotEmpty && !_isEditing) ...[
                       const SizedBox(height: 20),
@@ -1114,38 +1553,66 @@ class _TransactionFormScreenState extends State<TransactionFormScreen> {
                   ),
                 ],
               ),
-              child: SizedBox(
-                width: double.infinity,
-                height: 56,
-                child: FilledButton(
-                  style: FilledButton.styleFrom(
-                    backgroundColor: const Color(0xFF1C1C1E),
-                    foregroundColor: Colors.white,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(16),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  SizedBox(
+                    width: double.infinity,
+                    height: 56,
+                    child: FilledButton(
+                      style: FilledButton.styleFrom(
+                        backgroundColor: const Color(0xFF1C1C1E),
+                        foregroundColor: Colors.white,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(16),
+                        ),
+                      ),
+                      onPressed: _isSaving ? null : _submit,
+                      child: _isSaving
+                          ? const SizedBox.square(
+                              dimension: 22,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                color: Colors.white,
+                              ),
+                            )
+                          : Text(
+                              _isEditing
+                                  ? 'Сохранить изменения'
+                                  : (_isIncome
+                                        ? 'Добавить доход'
+                                        : 'Добавить расход'),
+                              style: const TextStyle(
+                                fontSize: 17,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
                     ),
                   ),
-                  onPressed: _isSaving ? null : _submit,
-                  child: _isSaving
-                      ? const SizedBox.square(
-                          dimension: 22,
-                          child: CircularProgressIndicator(
-                            strokeWidth: 2,
-                            color: Colors.white,
-                          ),
-                        )
-                      : Text(
-                          _isEditing
-                              ? 'Сохранить изменения'
-                              : (_isIncome
-                                    ? 'Добавить доход'
-                                    : 'Добавить расход'),
-                          style: const TextStyle(
-                            fontSize: 17,
+                  if (_isEditing) ...[
+                    const SizedBox(height: 8),
+                    SizedBox(
+                      width: double.infinity,
+                      height: 44,
+                      child: TextButton.icon(
+                        onPressed: _isSaving ? null : _deleteTransaction,
+                        icon: const Icon(
+                          PhosphorIconsRegular.trash,
+                          color: Color(0xFFFF3B30),
+                          size: 18,
+                        ),
+                        label: const Text(
+                          'Удалить операцию',
+                          style: TextStyle(
+                            color: Color(0xFFFF3B30),
                             fontWeight: FontWeight.w700,
+                            fontSize: 15,
                           ),
                         ),
-                ),
+                      ),
+                    ),
+                  ],
+                ],
               ),
             ),
           ],

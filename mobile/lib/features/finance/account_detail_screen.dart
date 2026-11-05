@@ -45,13 +45,44 @@ class _AccountDetailScreenState extends State<AccountDetailScreen> {
     try {
       final controller = context.read<FinanceController>();
       final account = await controller.getAccount(widget.accountId);
-      final transactions = await controller.getAccountTransactions(
-        widget.accountId,
+
+      List<FinanceTransaction> transactions = const [];
+      try {
+        transactions = await controller.getAccountTransactions(
+          widget.accountId,
+        );
+      } catch (txError) {
+        // If account load succeeded but transactions endpoint had an issue,
+        // we record error but still try to use local SQLite and controller.transactions
+        _error = txError.toString();
+        try {
+          transactions = await controller.getLocalTransactions(
+            accountId: widget.accountId,
+          );
+        } catch (_) {}
+      }
+
+      // Merge transactions from server with any in controller.transactions
+      // for this account (case-insensitive UUID comparison)
+      final existingIds = transactions.map((t) => t.id.toLowerCase()).toSet();
+      final localOrDashboardMatches = controller.transactions
+          .where((tx) =>
+              tx.account.id.toLowerCase() == widget.accountId.toLowerCase() &&
+              !existingIds.contains(tx.id.toLowerCase()))
+          .toList();
+
+      final allTransactions = [
+        ...transactions,
+        ...localOrDashboardMatches,
+      ];
+      allTransactions.sort(
+        (a, b) => b.transactionDate.compareTo(a.transactionDate),
       );
+
       if (mounted) {
         setState(() {
           _account = account;
-          _transactions = transactions;
+          _transactions = allTransactions;
         });
       }
     } catch (e) {
@@ -139,7 +170,8 @@ class _AccountDetailScreenState extends State<AccountDetailScreen> {
     }
 
     if (_error != null && _account == null) {
-      final isNotFound = _error!.contains('No query results for model') ||
+      final isNotFound =
+          _error!.contains('No query results for model') ||
           _error!.contains('404') ||
           _error!.contains('не найден');
 
@@ -172,7 +204,10 @@ class _AccountDetailScreenState extends State<AccountDetailScreen> {
                       ? 'Счёт не найден на сервере.\nВозможно, он был удалён или база данных была обновлена.'
                       : _error!.replaceAll('Exception: ', ''),
                   textAlign: TextAlign.center,
-                  style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+                  style: const TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
                 const SizedBox(height: 24),
                 if (isNotFound) ...[
@@ -184,12 +219,14 @@ class _AccountDetailScreenState extends State<AccountDetailScreen> {
                       minimumSize: const Size(double.infinity, 46),
                     ),
                     onPressed: () async {
-                      await context
-                          .read<FinanceController>()
-                          .deleteAccount(widget.accountId);
+                      await context.read<FinanceController>().deleteAccount(
+                        widget.accountId,
+                      );
                       if (context.mounted) {
                         ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(content: Text('Устаревший счёт удалён')),
+                          const SnackBar(
+                            content: Text('Устаревший счёт удалён'),
+                          ),
                         );
                         context.pop();
                       }
@@ -241,7 +278,7 @@ class _AccountDetailScreenState extends State<AccountDetailScreen> {
               icon: const Icon(PhosphorIconsRegular.fileArrowUp, size: 22),
               onPressed: () async {
                 await context.push('/imports', extra: account.id);
-                _load();
+                await _load();
               },
             ),
           ),
@@ -263,7 +300,7 @@ class _AccountDetailScreenState extends State<AccountDetailScreen> {
               icon: const Icon(PhosphorIconsRegular.pencilSimple, size: 22),
               onPressed: () async {
                 await context.push('/accounts/edit', extra: account);
-                _load();
+                await _load();
               },
             ),
           ),
@@ -409,10 +446,10 @@ class _AccountDetailScreenState extends State<AccountDetailScreen> {
                   const SizedBox(height: 8),
                   Text(
                     _money(account.currentBalance, account.currency.symbol),
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 34,
                       fontWeight: FontWeight.w800,
-                      color: Color(0xFF1C1C1E),
+                      color: theme.colorScheme.onSurface,
                       letterSpacing: -1,
                     ),
                   ),
@@ -433,10 +470,10 @@ class _AccountDetailScreenState extends State<AccountDetailScreen> {
                       ),
                       Text(
                         _money(account.initialBalance, account.currency.symbol),
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 16,
                           fontWeight: FontWeight.w700,
-                          color: Color(0xFF1C1C1E),
+                          color: theme.colorScheme.onSurface,
                         ),
                       ),
                     ],
@@ -455,8 +492,14 @@ class _AccountDetailScreenState extends State<AccountDetailScreen> {
                     color: const Color(0xFFFF3B30),
                     label: 'Расход',
                     onTap: () async {
-                      await context.push('/transactions/new/expense');
-                      _load();
+                      await context.push(
+                        '/transactions/new/expense',
+                        extra: account.id,
+                      );
+                      if (context.mounted) {
+                        await context.read<FinanceController>().loadDashboard();
+                      }
+                      await _load();
                     },
                   ),
                 ),
@@ -467,8 +510,14 @@ class _AccountDetailScreenState extends State<AccountDetailScreen> {
                     color: const Color(0xFF34C759),
                     label: 'Доход',
                     onTap: () async {
-                      await context.push('/transactions/new/income');
-                      _load();
+                      await context.push(
+                        '/transactions/new/income',
+                        extra: account.id,
+                      );
+                      if (context.mounted) {
+                        await context.read<FinanceController>().loadDashboard();
+                      }
+                      await _load();
                     },
                   ),
                 ),
@@ -479,8 +528,14 @@ class _AccountDetailScreenState extends State<AccountDetailScreen> {
                     color: const Color(0xFF00A389),
                     label: 'Перевод',
                     onTap: () async {
-                      await context.push('/transfers/new');
-                      _load();
+                      await context.push(
+                        '/transfers/new',
+                        extra: account.id,
+                      );
+                      if (context.mounted) {
+                        await context.read<FinanceController>().loadDashboard();
+                      }
+                      await _load();
                     },
                   ),
                 ),
@@ -512,7 +567,99 @@ class _AccountDetailScreenState extends State<AccountDetailScreen> {
             ),
             const SizedBox(height: 16),
 
-            if (_transactions.isEmpty)
+            if (_error != null && _transactions.isNotEmpty)
+              Container(
+                margin: const EdgeInsets.only(bottom: 12),
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFFFF3CD),
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(color: const Color(0xFFFFEEBA)),
+                ),
+                child: Row(
+                  children: [
+                    const Icon(
+                      PhosphorIconsRegular.cloudSlash,
+                      size: 18,
+                      color: Color(0xFF856404),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        'Показаны локальные данные (${_error!.replaceAll('Exception: ', '')})',
+                        style: const TextStyle(
+                          color: Color(0xFF856404),
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                    IconButton(
+                      icon: const Icon(
+                        PhosphorIconsRegular.arrowClockwise,
+                        size: 16,
+                        color: Color(0xFF856404),
+                      ),
+                      padding: EdgeInsets.zero,
+                      constraints: const BoxConstraints(),
+                      onPressed: _load,
+                    ),
+                  ],
+                ),
+              ),
+
+            if (_loading && _transactions.isEmpty)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 40),
+                child: Center(
+                  child: CircularProgressIndicator(
+                    color: theme.colorScheme.primary,
+                  ),
+                ),
+              )
+            else if (_error != null && _transactions.isEmpty)
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(24),
+                decoration: BoxDecoration(
+                  color: theme.cardColor,
+                  borderRadius: BorderRadius.circular(28),
+                  border: Border.all(color: const Color(0xFFE5E5EA)),
+                ),
+                child: Column(
+                  children: [
+                    const Icon(
+                      PhosphorIconsRegular.warningCircle,
+                      size: 40,
+                      color: Color(0xFFFF9500),
+                    ),
+                    const SizedBox(height: 12),
+                    const Text(
+                      'Не удалось загрузить операции',
+                      style: TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      _error!.replaceAll('Exception: ', ''),
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(
+                        color: Color(0xFF8E8E93),
+                        fontSize: 13,
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    OutlinedButton.icon(
+                      icon: const Icon(PhosphorIconsRegular.arrowClockwise, size: 16),
+                      label: const Text('Повторить'),
+                      onPressed: _load,
+                    ),
+                  ],
+                ),
+              )
+            else if (_transactions.isEmpty)
               Container(
                 padding: const EdgeInsets.all(32),
                 decoration: BoxDecoration(
@@ -560,7 +707,7 @@ class _AccountDetailScreenState extends State<AccountDetailScreen> {
                     onTap: () async {
                       if (!tx.isTransfer) {
                         await context.push('/transactions/edit', extra: tx);
-                        _load();
+                        await _load();
                       }
                     },
                   ),

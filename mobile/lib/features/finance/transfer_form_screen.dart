@@ -10,10 +10,16 @@ import '../investments/investments_controller.dart';
 import 'finance_controller.dart';
 
 class TransferFormScreen extends StatefulWidget {
-  const TransferFormScreen({super.key, this.transaction, this.transfer});
+  const TransferFormScreen({
+    super.key,
+    this.transaction,
+    this.transfer,
+    this.initialFromAccountId,
+  });
 
   final FinanceTransaction? transaction;
   final TransferInfo? transfer;
+  final String? initialFromAccountId;
 
   bool get isEditing => transfer != null || transaction?.transfer != null;
 
@@ -61,8 +67,9 @@ class _TransferFormScreenState extends State<TransferFormScreen> {
           .accounts
           .where((item) => !item.isArchived)
           .toList();
-      _fromAccountId = accounts.firstOrNull?.id;
-      _toAccountId = accounts.length > 1 ? accounts[1].id : null;
+      _fromAccountId = widget.initialFromAccountId ?? accounts.firstOrNull?.id;
+      final remaining = accounts.where((a) => a.id != _fromAccountId).toList();
+      _toAccountId = remaining.firstOrNull?.id;
       _sourceController = TextEditingController();
       _destinationController = TextEditingController();
       _descriptionController = TextEditingController();
