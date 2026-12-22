@@ -8,15 +8,17 @@ import 'app_tokens.dart';
 class AppThemes {
   AppThemes._();
 
-  static const Color primaryEmerald = Color(0xFF00A389);
-  static const Color primaryDark = Color(0xFF00806A);
-  static const Color ink = Color(0xFF1C1C1E);
-  static const Color mutedInk = Color(0xFF8E8E93);
-  static const Color canvas = Color(0xFFF2F2F7);
-  static const Color border = Color(0xFFE5E5EA);
-  static const Color success = Color(0xFF34C759);
-  static const Color danger = Color(0xFFFF3B30);
-  static const Color info = Color(0xFF007AFF);
+  static const Color primaryEmerald = Color(0xFF00C896);
+  static const Color primaryDark = Color(0xFF009973);
+  static const Color ink = Color(0xFF0F172A);
+  static const Color mutedInk = Color(0xFF64748B);
+  static const Color canvas = Color(0xFFF8FAFC);
+  static const Color border = Color(0xFFE2E8F0);
+  static const Color success = Color(0xFF10B981);
+  static const Color danger = Color(0xFFEF4444);
+  static const Color info = Color(0xFF3B82F6);
+  static const Color warning = Color(0xFFF59E0B);
+  static const Color accentViolet = Color(0xFF8B5CF6);
 
   // -------------------------------------------------------------
   // LIGHT THEME
@@ -25,10 +27,11 @@ class AppThemes {
     final colorScheme = ColorScheme.fromSeed(
       seedColor: primaryEmerald,
       primary: primaryEmerald,
+      secondary: accentViolet,
       brightness: Brightness.light,
       surface: Colors.white,
       onSurface: ink,
-      surfaceContainerHighest: const Color(0xFFEEF2F6),
+      surfaceContainerHighest: const Color(0xFFF1F5F9),
       outline: border,
       error: danger,
     );
@@ -55,9 +58,9 @@ class AppThemes {
         scrolledUnderElevation: 0,
         titleTextStyle: TextStyle(
           color: ink,
-          fontSize: 24,
+          fontSize: 26,
           fontWeight: FontWeight.w800,
-          letterSpacing: -0.5,
+          letterSpacing: -0.7,
         ),
         iconTheme: const IconThemeData(color: ink, size: 24),
         actionsIconTheme: const IconThemeData(color: ink, size: 24),
@@ -74,38 +77,39 @@ class AppThemes {
       ),
       inputDecorationTheme: InputDecorationTheme(
         border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(16),
-          borderSide: const BorderSide(color: border),
+          borderRadius: BorderRadius.circular(18),
+          borderSide: const BorderSide(color: border, width: 1.2),
         ),
         enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(16),
-          borderSide: const BorderSide(color: border),
+          borderRadius: BorderRadius.circular(18),
+          borderSide: const BorderSide(color: border, width: 1.2),
         ),
         focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(18),
           borderSide: const BorderSide(color: primaryEmerald, width: 2),
         ),
         errorBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(18),
           borderSide: const BorderSide(color: danger),
         ),
         filled: true,
         fillColor: Colors.white,
         contentPadding: const EdgeInsets.symmetric(
-          horizontal: 18,
-          vertical: 16,
+          horizontal: 20,
+          vertical: 18,
         ),
-        hintStyle: const TextStyle(color: Color(0xFF98A2B3)),
-        labelStyle: const TextStyle(color: mutedInk),
-        floatingLabelStyle: const TextStyle(color: primaryDark),
+        hintStyle: const TextStyle(color: Color(0xFF94A3B8), fontWeight: FontWeight.w400),
+        labelStyle: const TextStyle(color: mutedInk, fontWeight: FontWeight.w500),
+        floatingLabelStyle: const TextStyle(color: primaryDark, fontWeight: FontWeight.w700),
       ),
       cardTheme: CardThemeData(
         elevation: 0,
         margin: EdgeInsets.zero,
         surfaceTintColor: Colors.transparent,
-        shadowColor: Colors.black.withValues(alpha: 0.04),
-        shape: const RoundedRectangleBorder(
-          borderRadius: BorderRadius.all(Radius.circular(24)),
+        shadowColor: const Color(0x0F0F172A),
+        shape: RoundedRectangleBorder(
+          borderRadius: const BorderRadius.all(Radius.circular(24)),
+          side: const BorderSide(color: border, width: 1),
         ),
         color: Colors.white,
       ),
@@ -113,20 +117,24 @@ class AppThemes {
         elevation: 0,
         backgroundColor: Colors.white,
         surfaceTintColor: Colors.transparent,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(28),
+          side: const BorderSide(color: border),
+        ),
         titleTextStyle: const TextStyle(
           color: ink,
-          fontSize: 20,
+          fontSize: 22,
           fontWeight: FontWeight.w800,
+          letterSpacing: -0.5,
         ),
       ),
       popupMenuTheme: PopupMenuThemeData(
         color: Colors.white,
         surfaceTintColor: Colors.transparent,
-        elevation: 8,
-        shadowColor: Colors.black.withValues(alpha: 0.1),
+        elevation: 12,
+        shadowColor: const Color(0x1F0F172A),
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(20),
           side: const BorderSide(color: border),
         ),
         textStyle: const TextStyle(
@@ -140,10 +148,10 @@ class AppThemes {
         surfaceTintColor: Colors.transparent,
         elevation: 0,
         showDragHandle: true,
-        dragHandleColor: Color(0xFFD1D1D6),
-        dragHandleSize: Size(40, 5),
+        dragHandleColor: Color(0xFFCBD5E1),
+        dragHandleSize: Size(44, 5),
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+          borderRadius: BorderRadius.vertical(top: Radius.circular(32)),
         ),
       ),
       filledButtonTheme: FilledButtonThemeData(
@@ -151,12 +159,12 @@ class AppThemes {
           backgroundColor: primaryEmerald,
           foregroundColor: Colors.white,
           padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 24),
-          minimumSize: const Size(48, 52),
+          minimumSize: const Size(48, 54),
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(16),
+            borderRadius: BorderRadius.circular(18),
           ),
           elevation: 0,
-          textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+          textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700, letterSpacing: -0.2),
         ),
       ),
       outlinedButtonTheme: OutlinedButtonThemeData(
@@ -170,7 +178,7 @@ class AppThemes {
             horizontal: AppSpacing.xl,
             vertical: AppSpacing.md,
           ),
-          side: const BorderSide(color: border),
+          side: const BorderSide(color: border, width: 1.2),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(AppRadius.md),
           ),
@@ -192,8 +200,8 @@ class AppThemes {
       ),
       progressIndicatorTheme: const ProgressIndicatorThemeData(
         color: primaryEmerald,
-        linearTrackColor: Color(0xFFE7EAF0),
-        circularTrackColor: Color(0xFFE7EAF0),
+        linearTrackColor: Color(0xFFE2E8F0),
+        circularTrackColor: Color(0xFFE2E8F0),
       ),
       tooltipTheme: TooltipThemeData(
         decoration: BoxDecoration(
@@ -214,36 +222,36 @@ class AppThemes {
         },
       ),
       floatingActionButtonTheme: FloatingActionButtonThemeData(
-        elevation: 4,
-        focusElevation: 4,
-        hoverElevation: 6,
+        elevation: 6,
+        focusElevation: 6,
+        hoverElevation: 8,
         backgroundColor: primaryEmerald,
         foregroundColor: Colors.white,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
       ),
       iconButtonTheme: IconButtonThemeData(
         style: IconButton.styleFrom(
           minimumSize: const Size.square(48),
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(14),
+            borderRadius: BorderRadius.circular(16),
           ),
         ),
       ),
       chipTheme: ChipThemeData(
         backgroundColor: Colors.white,
         selectedColor: primaryEmerald.withValues(alpha: 0.12),
-        disabledColor: const Color(0xFFF2F4F7),
+        disabledColor: const Color(0xFFF1F5F9),
         side: const BorderSide(color: border),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
         labelStyle: const TextStyle(
-          color: Color(0xFF344054),
-          fontWeight: FontWeight.w500,
+          color: Color(0xFF334155),
+          fontWeight: FontWeight.w600,
         ),
         secondaryLabelStyle: const TextStyle(
           color: primaryDark,
-          fontWeight: FontWeight.w600,
+          fontWeight: FontWeight.w700,
         ),
-        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 5),
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
       ),
       segmentedButtonTheme: SegmentedButtonThemeData(
         style: ButtonStyle(
@@ -253,23 +261,23 @@ class AppThemes {
           ),
           side: const WidgetStatePropertyAll(BorderSide(color: border)),
           shape: WidgetStatePropertyAll(
-            RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+            RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
           ),
           backgroundColor: WidgetStateProperty.resolveWith(
             (states) => states.contains(WidgetState.selected)
-                ? primaryEmerald.withValues(alpha: 0.13)
+                ? primaryEmerald.withValues(alpha: 0.14)
                 : Colors.white,
           ),
           foregroundColor: WidgetStateProperty.resolveWith(
             (states) => states.contains(WidgetState.selected)
                 ? primaryDark
-                : const Color(0xFF344054),
+                : const Color(0xFF475569),
           ),
           textStyle: WidgetStateProperty.resolveWith(
             (states) => TextStyle(
               fontSize: 13,
               fontWeight: states.contains(WidgetState.selected)
-                  ? FontWeight.w600
+                  ? FontWeight.w700
                   : FontWeight.w500,
             ),
           ),
@@ -277,15 +285,16 @@ class AppThemes {
       ),
       snackBarTheme: const SnackBarThemeData(
         behavior: SnackBarBehavior.floating,
+        elevation: 8,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.all(Radius.circular(14)),
+          borderRadius: BorderRadius.all(Radius.circular(16)),
         ),
       ),
       navigationBarTheme: NavigationBarThemeData(
         elevation: 0,
         backgroundColor: Colors.white,
         height: 72,
-        indicatorColor: primaryEmerald.withValues(alpha: 0.1),
+        indicatorColor: primaryEmerald.withValues(alpha: 0.12),
         iconTheme: WidgetStateProperty.resolveWith((states) {
           if (states.contains(WidgetState.selected)) {
             return const IconThemeData(color: primaryEmerald, size: 24);
@@ -314,14 +323,20 @@ class AppThemes {
   // DARK THEME
   // -------------------------------------------------------------
   static ThemeData get darkTheme {
+    const darkCanvas = Color(0xFF090B0E);
+    const darkSurface = Color(0xFF131720);
+    const darkBorder = Color(0xFF222834);
+
     final colorScheme = ColorScheme.fromSeed(
       seedColor: primaryEmerald,
       primary: primaryEmerald,
+      secondary: accentViolet,
       brightness: Brightness.dark,
-      surface: const Color(0xFF16181C),
+      surface: darkSurface,
       onSurface: Colors.white,
-      surfaceContainerHighest: const Color(0xFF262930),
-      outline: const Color(0xFF262930),
+      surfaceContainerHighest: const Color(0xFF1E2430),
+      outline: darkBorder,
+      error: danger,
     );
 
     final baseTextTheme = Typography.material2021(
@@ -333,92 +348,94 @@ class AppThemes {
       colorScheme: colorScheme,
       brightness: Brightness.dark,
       textTheme: baseTextTheme,
-      scaffoldBackgroundColor: Colors.black,
-      cardColor: const Color(0xFF1C1C1E),
-      dividerColor: const Color(0xFF38383A),
+      scaffoldBackgroundColor: darkCanvas,
+      cardColor: darkSurface,
+      dividerColor: darkBorder,
       splashFactory: InkSparkle.splashFactory,
       appBarTheme: AppBarTheme(
         centerTitle: false,
-        backgroundColor: Colors.black,
+        backgroundColor: darkCanvas,
         surfaceTintColor: Colors.transparent,
         elevation: 0,
         scrolledUnderElevation: 0,
         titleTextStyle: const TextStyle(
           color: Colors.white,
-          fontSize: 24,
+          fontSize: 26,
           fontWeight: FontWeight.w800,
-          letterSpacing: -0.5,
+          letterSpacing: -0.7,
         ),
         iconTheme: const IconThemeData(color: Colors.white, size: 24),
         actionsIconTheme: const IconThemeData(color: Colors.white, size: 24),
         systemOverlayStyle: SystemUiOverlayStyle.light.copyWith(
           statusBarColor: Colors.transparent,
-          systemNavigationBarColor: Colors.black,
+          systemNavigationBarColor: darkCanvas,
           systemNavigationBarIconBrightness: Brightness.light,
         ),
       ),
       dividerTheme: const DividerThemeData(
-        color: Color(0xFF38383A),
+        color: darkBorder,
         thickness: 1,
         space: 1,
       ),
       inputDecorationTheme: InputDecorationTheme(
         border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(16),
-          borderSide: const BorderSide(color: Color(0xFF262930)),
+          borderRadius: BorderRadius.circular(18),
+          borderSide: const BorderSide(color: darkBorder, width: 1.2),
         ),
         enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(16),
-          borderSide: const BorderSide(color: Color(0xFF262930)),
+          borderRadius: BorderRadius.circular(18),
+          borderSide: const BorderSide(color: darkBorder, width: 1.2),
         ),
         focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(18),
           borderSide: const BorderSide(color: primaryEmerald, width: 2),
         ),
         errorBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(16),
-          borderSide: const BorderSide(color: Color(0xFFEF4444)),
+          borderRadius: BorderRadius.circular(18),
+          borderSide: const BorderSide(color: danger),
         ),
         filled: true,
-        fillColor: const Color(0xFF1C1F24),
+        fillColor: const Color(0xFF171B26),
         contentPadding: const EdgeInsets.symmetric(
-          horizontal: 18,
-          vertical: 16,
+          horizontal: 20,
+          vertical: 18,
         ),
-        hintStyle: const TextStyle(color: Color(0xFF64748B)),
-        labelStyle: const TextStyle(color: Color(0xFF94A3B8)),
+        hintStyle: const TextStyle(color: Color(0xFF64748B), fontWeight: FontWeight.w400),
+        labelStyle: const TextStyle(color: Color(0xFF94A3B8), fontWeight: FontWeight.w500),
       ),
-      cardTheme: const CardThemeData(
+      cardTheme: CardThemeData(
         elevation: 0,
         margin: EdgeInsets.zero,
         surfaceTintColor: Colors.transparent,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.all(Radius.circular(24)),
+          borderRadius: const BorderRadius.all(Radius.circular(24)),
+          side: const BorderSide(color: darkBorder, width: 1),
         ),
-        color: Color(0xFF1C1C1E),
+        color: darkSurface,
       ),
       dialogTheme: DialogThemeData(
         elevation: 0,
-        backgroundColor: const Color(0xFF1C1C1E),
+        backgroundColor: darkSurface,
         surfaceTintColor: Colors.transparent,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(24),
-          side: const BorderSide(color: Color(0xFF262930)),
+          borderRadius: BorderRadius.circular(28),
+          side: const BorderSide(color: darkBorder),
         ),
         titleTextStyle: const TextStyle(
           color: Colors.white,
-          fontSize: 20,
+          fontSize: 22,
           fontWeight: FontWeight.w800,
+          letterSpacing: -0.5,
         ),
       ),
       popupMenuTheme: PopupMenuThemeData(
-        color: const Color(0xFF1C1C1E),
+        color: darkSurface,
         surfaceTintColor: Colors.transparent,
-        elevation: 8,
-        shadowColor: Colors.black.withValues(alpha: 0.3),
+        elevation: 12,
+        shadowColor: Colors.black.withValues(alpha: 0.5),
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(16),
-          side: const BorderSide(color: Color(0xFF2C2C2E)),
+          borderRadius: BorderRadius.circular(20),
+          side: const BorderSide(color: darkBorder),
         ),
         textStyle: const TextStyle(
           color: Colors.white,
@@ -427,14 +444,14 @@ class AppThemes {
         ),
       ),
       bottomSheetTheme: const BottomSheetThemeData(
-        backgroundColor: Color(0xFF1C1C1E),
+        backgroundColor: darkSurface,
         surfaceTintColor: Colors.transparent,
         elevation: 0,
         showDragHandle: true,
-        dragHandleColor: Color(0xFF48484A),
-        dragHandleSize: Size(40, 5),
+        dragHandleColor: Color(0xFF333B4D),
+        dragHandleSize: Size(44, 5),
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+          borderRadius: BorderRadius.vertical(top: Radius.circular(32)),
         ),
       ),
       filledButtonTheme: FilledButtonThemeData(
@@ -442,12 +459,12 @@ class AppThemes {
           backgroundColor: primaryEmerald,
           foregroundColor: Colors.white,
           padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 24),
-          minimumSize: const Size(48, 52),
+          minimumSize: const Size(48, 54),
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(16),
+            borderRadius: BorderRadius.circular(18),
           ),
           elevation: 0,
-          textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+          textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700, letterSpacing: -0.2),
         ),
       ),
       outlinedButtonTheme: OutlinedButtonThemeData(
@@ -461,7 +478,7 @@ class AppThemes {
             horizontal: AppSpacing.xl,
             vertical: AppSpacing.md,
           ),
-          side: const BorderSide(color: Color(0xFF343942)),
+          side: const BorderSide(color: darkBorder, width: 1.2),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(AppRadius.md),
           ),
@@ -470,7 +487,7 @@ class AppThemes {
       ),
       textButtonTheme: TextButtonThemeData(
         style: TextButton.styleFrom(
-          foregroundColor: const Color(0xFF5DE0C5),
+          foregroundColor: const Color(0xFF34D399),
           minimumSize: const Size(
             AppLayout.minimumTouchTarget,
             AppLayout.minimumTouchTarget,
@@ -483,12 +500,12 @@ class AppThemes {
       ),
       progressIndicatorTheme: const ProgressIndicatorThemeData(
         color: primaryEmerald,
-        linearTrackColor: Color(0xFF2C3036),
-        circularTrackColor: Color(0xFF2C3036),
+        linearTrackColor: Color(0xFF222834),
+        circularTrackColor: Color(0xFF222834),
       ),
       tooltipTheme: TooltipThemeData(
         decoration: BoxDecoration(
-          color: const Color(0xFFF2F4F7),
+          color: const Color(0xFFF8FAFC),
           borderRadius: BorderRadius.circular(AppRadius.sm),
         ),
         textStyle: const TextStyle(color: ink, fontSize: 13),
@@ -505,33 +522,33 @@ class AppThemes {
         },
       ),
       floatingActionButtonTheme: FloatingActionButtonThemeData(
-        elevation: 4,
+        elevation: 6,
         backgroundColor: primaryEmerald,
         foregroundColor: Colors.white,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
       ),
       iconButtonTheme: IconButtonThemeData(
         style: IconButton.styleFrom(
           minimumSize: const Size.square(48),
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(14),
+            borderRadius: BorderRadius.circular(16),
           ),
         ),
       ),
       chipTheme: ChipThemeData(
-        backgroundColor: const Color(0xFF1C1F24),
-        selectedColor: primaryEmerald.withValues(alpha: 0.2),
-        side: const BorderSide(color: Color(0xFF343942)),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+        backgroundColor: const Color(0xFF171B26),
+        selectedColor: primaryEmerald.withValues(alpha: 0.22),
+        side: const BorderSide(color: darkBorder),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
         labelStyle: const TextStyle(
-          color: Color(0xFFD0D5DD),
-          fontWeight: FontWeight.w500,
-        ),
-        secondaryLabelStyle: const TextStyle(
-          color: Color(0xFF5DE0C5),
+          color: Color(0xFFE2E8F0),
           fontWeight: FontWeight.w600,
         ),
-        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 5),
+        secondaryLabelStyle: const TextStyle(
+          color: Color(0xFF34D399),
+          fontWeight: FontWeight.w700,
+        ),
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
       ),
       segmentedButtonTheme: SegmentedButtonThemeData(
         style: ButtonStyle(
@@ -540,33 +557,34 @@ class AppThemes {
             EdgeInsets.symmetric(horizontal: 14),
           ),
           side: const WidgetStatePropertyAll(
-            BorderSide(color: Color(0xFF343942)),
+            BorderSide(color: darkBorder),
           ),
           shape: WidgetStatePropertyAll(
-            RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+            RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
           ),
           backgroundColor: WidgetStateProperty.resolveWith(
             (states) => states.contains(WidgetState.selected)
-                ? primaryEmerald.withValues(alpha: 0.2)
-                : const Color(0xFF1C1F24),
+                ? primaryEmerald.withValues(alpha: 0.22)
+                : const Color(0xFF171B26),
           ),
           foregroundColor: WidgetStateProperty.resolveWith(
             (states) => states.contains(WidgetState.selected)
-                ? const Color(0xFF5DE0C5)
-                : const Color(0xFFD0D5DD),
+                ? const Color(0xFF34D399)
+                : const Color(0xFFCBD5E1),
           ),
         ),
       ),
       snackBarTheme: const SnackBarThemeData(
         behavior: SnackBarBehavior.floating,
+        elevation: 8,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.all(Radius.circular(14)),
+          borderRadius: BorderRadius.all(Radius.circular(16)),
         ),
       ),
       navigationBarTheme: NavigationBarThemeData(
         elevation: 0,
         height: 72,
-        backgroundColor: Colors.black,
+        backgroundColor: darkCanvas,
         indicatorColor: primaryEmerald.withValues(alpha: 0.2),
         iconTheme: WidgetStateProperty.resolveWith((states) {
           if (states.contains(WidgetState.selected)) {

@@ -1,7 +1,5 @@
 import 'package:phosphor_icons/phosphor_icons.dart';
 
-import 'dart:ui';
-
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
@@ -82,14 +80,14 @@ class _FloatingBottomDock extends StatelessWidget {
     final compact = MediaQuery.sizeOf(context).width < AppLayout.compactWidth;
     final dockHeight = (68 + ((textScale - 1) * 28)).clamp(68.0, 94.0);
 
-    final navBg = isDark ? const Color(0xFF1C1C1E) : Colors.white;
+    final navBg = isDark ? const Color(0xFF121620) : Colors.white;
     final activeColor = theme.colorScheme.primary;
     final inactiveColor = isDark
         ? const Color(0xFF94A3B8)
-        : const Color(0xFF8E8E93);
+        : const Color(0xFF64748B);
     final borderColor = isDark
-        ? Colors.white.withValues(alpha: 0.12)
-        : const Color(0xFFE5E5EA);
+        ? const Color(0xFF262D3D)
+        : const Color(0xFFE2E8F0);
 
     return SafeArea(
       top: false,
@@ -98,56 +96,57 @@ class _FloatingBottomDock extends StatelessWidget {
         child: Container(
           height: dockHeight,
           decoration: BoxDecoration(
-            color: navBg.withValues(alpha: isDark ? 0.85 : 0.95),
-            borderRadius: BorderRadius.circular(28),
-            border: Border.all(color: borderColor, width: 1),
+            color: navBg,
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(color: borderColor, width: 1.0),
             boxShadow: [
               BoxShadow(
-                color: Colors.black.withValues(alpha: isDark ? 0.35 : 0.08),
-                blurRadius: 24,
-                offset: const Offset(0, 8),
+                color: Colors.black.withValues(alpha: isDark ? 0.3 : 0.04),
+                blurRadius: 16,
+                offset: const Offset(0, 4),
               ),
             ],
           ),
           clipBehavior: Clip.antiAlias,
-          child: BackdropFilter(
-            filter: ImageFilter.blur(sigmaX: 12, sigmaY: 12),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceAround,
-              children: List.generate(_items.length, (index) {
-                final isSelected = selectedIndex == index;
-                final item = _items[index];
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.spaceAround,
+            children: List.generate(_items.length, (index) {
+              final isSelected = selectedIndex == index;
+              final item = _items[index];
 
-                return Expanded(
-                  child: Semantics(
-                    button: true,
-                    selected: isSelected,
-                    label: item.label,
-                    child: Material(
-                      color: Colors.transparent,
-                      child: InkWell(
-                        onTap: () {
-                          HapticFeedback.selectionClick();
-                          onItemTapped(index);
-                        },
-                        splashColor: activeColor.withValues(alpha: 0.1),
-                        highlightColor: Colors.transparent,
-                        borderRadius: BorderRadius.circular(24),
-                        child: Column(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            AnimatedContainer(
-                              duration: const Duration(milliseconds: 200),
-                              curve: Curves.easeInOut,
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 14,
-                                vertical: 5,
-                              ),
-                              decoration: BoxDecoration(
-                                color: isSelected
-                                    ? activeColor.withValues(alpha: 0.12)
-                                    : Colors.transparent,
-                                borderRadius: BorderRadius.circular(16),
+              return Expanded(
+                child: Semantics(
+                  button: true,
+                  selected: isSelected,
+                  label: item.label,
+                  child: Material(
+                    color: Colors.transparent,
+                    child: InkWell(
+                      onTap: () {
+                        HapticFeedback.selectionClick();
+                        onItemTapped(index);
+                      },
+                      splashColor: activeColor.withValues(alpha: 0.1),
+                      highlightColor: Colors.transparent,
+                      borderRadius: BorderRadius.circular(16),
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          AnimatedContainer(
+                            duration: const Duration(milliseconds: 200),
+                            curve: Curves.easeOutCubic,
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 14,
+                              vertical: 6,
+                            ),
+                            decoration: BoxDecoration(
+                              color: isSelected
+                                  ? activeColor.withValues(alpha: isDark ? 0.15 : 0.1)
+                                  : Colors.transparent,
+                              borderRadius: BorderRadius.circular(14),
+                                border: isSelected
+                                    ? Border.all(color: activeColor.withValues(alpha: 0.25), width: 1)
+                                    : null,
                               ),
                               child: AnimatedSwitcher(
                                 duration: AppMotion.fast,
@@ -169,29 +168,27 @@ class _FloatingBottomDock extends StatelessWidget {
                                 ),
                               ),
                             ),
-                            const SizedBox(height: 2),
-                            Text(
-                              item.label,
-                              style: TextStyle(
-                                fontSize: compact ? 10 : 11,
-                                fontWeight: isSelected
-                                    ? FontWeight.w800
-                                    : FontWeight.w500,
-                                color: isSelected ? activeColor : inactiveColor,
-                                letterSpacing: -0.2,
-                              ),
-                              textAlign: TextAlign.center,
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
+                            const SizedBox(height: 4),
+                          Text(
+                            item.label,
+                            style: TextStyle(
+                              fontSize: compact ? 10 : 11,
+                              fontWeight: isSelected
+                                  ? FontWeight.w700
+                                  : FontWeight.w500,
+                              color: isSelected ? activeColor : inactiveColor,
                             ),
-                          ],
-                        ),
+                            textAlign: TextAlign.center,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ],
                       ),
                     ),
                   ),
-                );
-              }),
-            ),
+                ),
+              );
+            }),
           ),
         ),
       ),
